@@ -1,0 +1,10 @@
+{
+  "name": "uoquitoqui",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "bun apps/server/src/index.ts",
+    "test": "bun test",
+    "typecheck": "bun --filter '*' typecheck"
+  }
+}

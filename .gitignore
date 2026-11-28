@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+
+# Secrets and local overrides
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Logs
+*.log
+
+# Unity: generated folders
+/clients/unity/Library/
+/clients/unity/Temp/
+/clients/unity/Obj/
+/clients/unity/obj/
+/clients/unity/Logs/
+/clients/unity/Build/
+/clients/unity/Builds/
+/clients/unity/UserSettings/
+/clients/unity/MemoryCaptures/
+/clients/unity/Recordings/
+/clients/unity/.utmp/
+
+# Unity: generated IDE projects
+/clients/unity/*.csproj
+/clients/unity/*.sln
+/clients/unity/*.slnx
+/clients/unity/.vs/
+/clients/unity/.gradle/
+
+# Unity: build outputs and crash dumps
+*.apk
+*.aab
+*.ipa
+*.unitypackage
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+mono_crash.*
