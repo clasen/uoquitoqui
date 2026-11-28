@@ -1,26 +1,42 @@
 # Uoquitoqui Voice
 
 Voice rooms for Unity over WebRTC. A player joins a room by name and stays connected until
-they leave: network changes, server restarts and unplugged microphones are recovered without
-any code on your side. It talks to the uoquitoqui signaling server and to its web client.
+they leave. The package recovers from network changes, server restarts and unplugged
+microphones, with no code on your side.
 
-Requires Unity 6000.0 or later. Targets iOS and Android; it also runs in the Editor and on
-desktop players.
+It connects to the [uoquitoqui server](../../../../apps/server/README.md) and is compatible
+with the [web client](../../../../apps/web/README.md): Unity players and browser users in
+the same room hear each other.
+
+Requires Unity 6000.0 or later. The target platforms are iOS and Android. The package also
+runs in the Editor and in desktop players.
+
+## Contents
+
+- [Install](#install)
+- [Project setup](#project-setup)
+- [Quick start](#quick-start)
+- [Use cases](#use-cases)
+- [API](#api)
+- [Settings](#settings)
+- [What recovers automatically](#what-recovers-automatically)
+- [Limits](#limits)
 
 ## Install
 
-The package depends on `com.unity.webrtc` 3.0.0, which Unity installs automatically.
+The package depends on `com.unity.webrtc` 3.0.0. Unity installs it automatically.
 
 ### From a Git URL
 
-In Unity open **Window > Package Manager**, press **+** and choose **Install package from git
-URL**. Use the repository URL with the path of the package inside it:
+In Unity, open **Window > Package Manager**, press **+** and choose **Install package from
+git URL**. Enter the repository URL followed by the path of the package inside it:
 
 ```text
 https://github.com/<owner>/<repo>.git?path=clients/unity/Packages/com.uoquitoqui.voice
 ```
 
-Append `#<tag-or-commit>` to pin a version. The same line works in `Packages/manifest.json`:
+To pin a version, add `#<tag-or-commit>` at the end. The same line works in
+`Packages/manifest.json`:
 
 ```json
 {
@@ -32,9 +48,10 @@ Append `#<tag-or-commit>` to pin a version. The same line works in `Packages/man
 
 ### From a local folder
 
-With the repository cloned next to your project, press **+** in the Package Manager, choose
-**Install package from disk** and select this folder's `package.json`. Unity records it in
-`Packages/manifest.json` as a `file:` reference, which you can also write by hand:
+Clone the repository next to your project. In the Package Manager, press **+**, choose
+**Install package from disk** and select the `package.json` file in this folder. Unity
+records the package in `Packages/manifest.json` as a `file:` reference. You can also write
+that reference by hand:
 
 ```json
 {
@@ -44,20 +61,22 @@ With the repository cloned next to your project, press **+** in the Package Mana
 }
 ```
 
-The path is relative to your project's `Packages` folder.
+The path is relative to the `Packages` folder of your project.
 
 ## Project setup
 
-- **iOS:** set **Player Settings > Other Settings > Microphone Usage Description**. The build
-  fails without it.
-- **Android:** nothing to do. The package adds the `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS`
+- **iOS:** set **Player Settings > Other Settings > Microphone Usage Description**. The
+  build fails without it.
+- **Android:** no setup. The package adds the `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS`
   permissions and asks the player for microphone access on the first join.
-- The scene needs an `AudioListener`, as any scene that plays audio.
+- **All platforms:** the scene needs an `AudioListener`, as in any scene that plays audio.
 
-## Use
+## Quick start
 
-Add a `VoiceRoom` component to a GameObject and set **Server Url** to your signaling server,
-for example `wss://voice.example.com/ws`.
+1. Add a `VoiceRoom` component to a GameObject.
+2. Set **Server Url** to your signaling server, for example `wss://voice.example.com/ws`.
+   For a server on your own computer, use `ws://localhost:3000/ws`.
+3. Call `Join` with a room name.
 
 ```csharp
 using Uoquitoqui.Voice;
@@ -69,44 +88,210 @@ public sealed class Lobby : MonoBehaviour
 
     private void Start()
     {
-        voice.Failed += reason => Debug.LogWarning(reason);
-        voice.Changed += Refresh;
+        voice.Failed += reason => Debug.LogWarning($"Voice failed: {reason}");
         voice.Join("my-room");
     }
 
-    private void Refresh()
+    private void OnDestroy()
     {
-        foreach (var member in voice.Members)
-        {
-            Debug.Log($"{member.Nickname}: {voice.GetPeerStatus(member.PeerId)}");
-        }
+        voice.Leave();
     }
 }
 ```
 
-Room names use letters, digits, `-` and `_`, up to 64 characters. Everyone who joins the same
-name on the same server hears each other; the first to join creates the room.
+Everyone who joins the same room name on the same server hears each other. The first
+player to join creates the room. Room names use letters, digits, `-` and `_`, with 1 to 64
+characters. `Join` throws `ArgumentException` for any other name.
 
-| Member | Purpose |
+To check your integration without a second device, open the web client in a browser and
+join the same room.
+
+## Use cases
+
+### Voice for a match or lobby
+
+Use the identifier of your match as the room name. Players in the same match are then in
+the same voice room.
+
+```csharp
+public void OnMatchStarted(string matchId)
+{
+    voice.Nickname = playerName;
+    voice.Join($"match-{matchId}");
+}
+
+public void OnMatchEnded()
+{
+    voice.Leave();
+}
+```
+
+Calling `Join` while already in a room leaves that room first.
+
+### Member list with speaking indicators
+
+`Changed` fires when the member list or a connection status changes. Speaking state
+changes many times per second and does not fire `Changed`, so read it every frame.
+
+```csharp
+private void OnEnable() => voice.Changed += Rebuild;
+private void OnDisable() => voice.Changed -= Rebuild;
+
+private void Rebuild()
+{
+    foreach (var member in voice.Members)
+    {
+        var status = member.Connected ? voice.GetPeerStatus(member.PeerId) : PeerStatus.Reconnecting;
+        Debug.Log($"{member.Nickname}: {status}");
+    }
+}
+
+private void Update()
+{
+    localIcon.enabled = voice.IsLocalSpeaking;
+    foreach (var member in voice.Members)
+    {
+        icons[member.PeerId].enabled = voice.IsSpeaking(member.PeerId);
+    }
+}
+```
+
+`Members` does not include the local player.
+
+### Mute button
+
+```csharp
+public void ToggleMute()
+{
+    voice.Muted = !voice.Muted;
+    muteLabel.text = voice.Muted ? "Unmute" : "Mute";
+}
+```
+
+`Muted` can be set before `Join`. The value is not saved between runs.
+
+### Loudspeaker or earpiece on phones
+
+On iOS and Android, `Speakerphone` selects where voice plays. `true` is the loudspeaker.
+`false` is the earpiece, or a wired or Bluetooth headset when one is connected.
+
+```csharp
+private void Start()
+{
+    speakerToggle.gameObject.SetActive(voice.OutputSelectable);
+    speakerToggle.isOn = voice.Speakerphone;
+    speakerToggle.onValueChanged.AddListener(on => voice.Speakerphone = on);
+}
+```
+
+`OutputSelectable` is `false` in the Editor and in desktop players, where `Speakerphone`
+has no effect and audio plays on the system default output.
+
+### Microphone selection
+
+```csharp
+foreach (var device in voice.InputDevices)
+{
+    Debug.Log(device);
+}
+
+voice.InputDevice = voice.InputDevices[0]; // Use a specific microphone.
+voice.InputDevice = null;                  // Use the system default.
+```
+
+The change applies during a call, without reconnecting.
+
+### Handle a failed join
+
+`Failed` fires when a join cannot succeed. The component has already left the room when
+your handler runs. The possible reasons are:
+
+| Reason | Cause |
 | --- | --- |
-| `Join(room)` / `Leave()` | Enter a room; leave it for good. |
-| `Members`, `GetPeerStatus(id)` | Who is in the room and the state of each connection. |
-| `Status` | State of the connection to the signaling server. |
-| `Muted` | Stop sending your microphone. |
-| `Speakerphone` | Phones only: loudspeaker when true, earpiece or connected headset when false. |
-| `OutputSelectable` | Whether `Speakerphone` has an effect on this platform. |
-| `InputDevices`, `InputDevice` | List and choose the microphone; `null` is the system default. |
-| `Nickname` | Name shown to the other members. |
-| `IsSpeaking(id)`, `IsLocalSpeaking` | Voice activity, for UI indicators. |
-| `Changed`, `Failed` | Something to redraw; a join that cannot succeed (no microphone, room full). |
+| `Microphone permission was denied` | The player refused microphone access. |
+| `No microphone found` | The device has no microphone. |
+| `The room is full` | The room already has the server's maximum number of members. |
 
-`Speakerphone`, `InputDevice` and `Nickname` are saved in `PlayerPrefs`.
+```csharp
+voice.Failed += reason => errorLabel.text = reason;
+```
+
+A server that is unreachable does not fire `Failed`. The component keeps retrying and
+`Status` stays at `Connecting`.
+
+## API
+
+All members belong to the `VoiceRoom` component.
+
+| Member | Type | Purpose |
+| --- | --- | --- |
+| `Join(room)` | method | Enter a room. |
+| `Leave()` | method | Leave the room. The other members see you leave immediately. |
+| `Room` | `string` | Current room name, or `null` when not in a room. |
+| `InRoom` | `bool` | `true` between `Join` and `Leave`. |
+| `Status` | `SignalingStatus` | Connection to the server: `Connecting`, `Open` or `Reconnecting`. |
+| `Members` | collection of `VoiceMember` | The other members. Each has `PeerId`, `Nickname` and `Connected`. |
+| `GetPeerStatus(peerId)` | `PeerStatus` | Audio connection to one member: `Connecting`, `Connected` or `Reconnecting`. |
+| `Muted` | `bool` | When `true`, your microphone is not sent. |
+| `Speakerphone` | `bool` | Phones only. Loudspeaker when `true`, earpiece or headset when `false`. Default `true`. |
+| `OutputSelectable` | `bool` | `true` on iOS and Android, where `Speakerphone` has an effect. |
+| `InputDevices` | `string[]` | Names of the available microphones. |
+| `InputDevice` | `string` | Selected microphone. `null` is the system default. |
+| `Nickname` | `string` | Name shown to the other members. Default `guest-` plus four random characters. |
+| `LocalLevel` | `float` | Your microphone level, from 0 to 1. It is 0 while muted. |
+| `IsLocalSpeaking` | `bool` | `true` while your level is above the speaking threshold. |
+| `IsSpeaking(peerId)` | `bool` | `true` while that member's level is above the speaking threshold. |
+| `IsValidRoom(room)` | static `bool` | `true` when `Join` accepts the name. |
+| `Changed` | event | The room, the member list or a connection status changed. |
+| `Failed` | event with a `string` reason | A join failed and will not be retried. |
+
+`Speakerphone`, `InputDevice` and `Nickname` are saved in `PlayerPrefs` and reused on the
+next run.
+
+`VoiceMember.Connected` is `false` while that member's connection to the server is down and
+the server is holding its place. The member normally returns within 30 seconds or is
+removed from `Members`.
+
+## Settings
+
+The settings appear in the Inspector of the `VoiceRoom` component. Times are in seconds.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Server Url | `ws://localhost:3000/ws` | WebSocket address of the signaling server. Use `wss://` in production. |
+| Reconnect Base Delay | `0.5` | Longest wait before the first reconnection attempt. It doubles after each failure. |
+| Reconnect Max Delay | `10` | Longest wait between reconnection attempts. |
+| Ping Interval | `5` | How often the client sends `ping` to the server. |
+| Pong Timeout | `12` | With no `pong` for this long, the client treats the socket as dead. |
+| Ice Disconnected Grace | `3` | How long a disconnected peer may recover alone before an ICE restart. |
+| Ice Retry Timeout | `10` | A peer that is not connected after this long gets a new connection. |
+| Microphone Sample Rate | `48000` | Capture rate in Hz. |
+| Microphone Stall Timeout | `1` | A microphone that delivers too few samples during this time is reopened. |
+| Speaking Threshold | `0.02` | Audio level (0 to 1) above which a member counts as speaking. |
+| Volume Sync Interval | `0.25` | Android only. How often the media volume is matched to the call volume. |
+
+STUN and TURN servers are configured on the server, which sends them to the client.
+
+## What recovers automatically
+
+The player stays in the room until you call `Leave` or the component is destroyed.
+
+| Event | What the package does |
+| --- | --- |
+| The network changes (Wi-Fi to mobile data) | Reconnects to the server immediately and restores each audio connection. |
+| The connection to the server drops | Retries forever, with waits that grow up to Reconnect Max Delay. |
+| The server restarts | Joins the same room again. Audio between members continues during the restart. |
+| An audio connection fails | Tries an ICE restart, then replaces the connection after Ice Retry Timeout. |
+| The microphone in use is unplugged or stalls | Reopens it, or switches to the system default microphone. |
+| The app returns to the foreground | Applies the selected audio output again. |
 
 ## Limits
 
 - Rooms are peer-to-peer meshes meant for up to 8 people.
+- There is no echo cancellation yet. On the loudspeaker, the microphone picks up the other
+  members' voices and they hear themselves. Use the earpiece or a headset to avoid this.
 - Desktop players always use the system default output device.
-- On Android, while the earpiece is selected the media volume follows the call volume, so the
-  hardware keys keep working. The previous media volume is restored on leave.
-- There is no echo cancellation yet: on loudspeaker, other members can hear themselves.
-- Two networks behind strict NATs need a TURN server configured on the signaling server.
+- On Android, while the earpiece is selected, the media volume follows the call volume so
+  that the hardware volume keys work. The previous media volume is restored on `Leave`.
+- Two players who are both behind strict NATs need a TURN server configured on the
+  signaling server.

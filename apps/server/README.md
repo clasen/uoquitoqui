@@ -1,0 +1,300 @@
+# uoquitoqui server
+
+The signaling server for uoquitoqui voice rooms. It tracks who is in each room and relays
+WebRTC setup messages between members. It also serves the [web client](../web/README.md) on
+the same port.
+
+Audio never passes through this server. Members send audio directly to each other
+(peer-to-peer). If the server stops, calls that are already connected keep working.
+
+## Contents
+
+- [Run it](#run-it)
+- [Use cases](#use-cases)
+- [Configuration](#configuration)
+- [Deploy](#deploy)
+- [Protocol](#protocol)
+- [Reconnection rules](#reconnection-rules)
+- [Limits](#limits)
+
+## Run it
+
+You need [Bun](https://bun.sh) 1.2 or later. Run these commands from the repository root.
+
+```bash
+bun install
+```
+
+```bash
+bun run dev
+```
+
+The server prints `uoquitoqui listening on http://localhost:3000`. It exposes two endpoints:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `http://localhost:3000/` | The web client. |
+| `ws://localhost:3000/ws` | The signaling WebSocket, used by every client. |
+
+Run the tests and the type check:
+
+```bash
+bun test
+```
+
+```bash
+bun run typecheck
+```
+
+## Use cases
+
+**A voice room for a small group.** Deploy the server, then share a link such as
+`https://voice.example.com/#friday-game`. Everyone who opens the link is in the room
+`friday-game`. Nobody needs an account.
+
+**Voice chat inside a Unity game.** Point the [Unity package](../../clients/unity/Packages/com.uoquitoqui.voice/README.md)
+at `wss://voice.example.com/ws` and call `voice.Join("match-42")`. Use your match or lobby
+identifier as the room name.
+
+**Web and Unity players in the same room.** Both clients use the same protocol. A browser
+tab and a phone running the Unity build hear each other when they join the same room name.
+
+**A client for another platform.** Implement the [protocol](#protocol) below. The server
+does not care which client connects.
+
+## Configuration
+
+All settings are in [`src/config.ts`](src/config.ts). Edit the file and restart the server.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `server.port` | `3000` | TCP port for HTTP and WebSocket. |
+| `server.development` | `true` unless `NODE_ENV=production` | Enables Bun hot reload for the web client. |
+| `server.maxPayloadBytes` | `65536` | Largest WebSocket message the server accepts. |
+| `server.idleTimeoutSec` | `30` | The server closes a socket that is silent for this long. |
+| `room.maxMembers` | `8` | Largest number of members in one room. |
+| `session.resumeGraceMs` | `30000` | How long a member keeps its place after its socket drops. |
+| `ice.servers` | One public STUN server | STUN and TURN servers that clients use. |
+
+### Add a TURN server
+
+STUN is enough for most home and office networks. Two members who are both behind strict
+NATs (some mobile carriers and corporate networks) cannot connect without TURN. Add your
+TURN server to `ice.servers`:
+
+```ts
+ice: {
+  servers: [
+    { urls: ["stun:stun.l.google.com:19302"] },
+    {
+      urls: ["turn:turn.example.com:3478"],
+      username: "voice",
+      credential: "replace-with-your-secret",
+    },
+  ],
+},
+```
+
+The server sends this list to every client in the `joined` message, so the credential is
+visible to anyone who can join a room.
+
+## Deploy
+
+Browsers allow microphone access only on `https://` pages and on `localhost`. In
+production, put the server behind a reverse proxy that provides TLS.
+
+Start the server in production mode:
+
+```bash
+NODE_ENV=production bun apps/server/src/index.ts
+```
+
+Example systemd unit, with the repository in `/opt/uoquitoqui`:
+
+```ini
+[Unit]
+Description=uoquitoqui signaling server
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/uoquitoqui
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/bun apps/server/src/index.ts
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Example [Caddy](https://caddyserver.com) configuration. Caddy obtains the TLS certificate
+and proxies WebSocket connections without extra settings:
+
+```text
+voice.example.com {
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+After this, the web client is at `https://voice.example.com/` and the signaling endpoint is
+`wss://voice.example.com/ws`.
+
+The server keeps all state in memory and needs no database. Run one instance only: two
+instances do not share rooms.
+
+## Protocol
+
+Clients connect to `/ws` and exchange JSON text messages. Every message has a `type` field.
+The TypeScript types are in [`packages/protocol/src/index.ts`](../../packages/protocol/src/index.ts).
+
+### Messages from the client
+
+| `type` | Fields | Meaning |
+| --- | --- | --- |
+| `join` | `room`, `nickname`, `token` | Enter a room. Send it again after every reconnection. |
+| `leave` | none | Leave the room now. The other members see you leave immediately. |
+| `signal` | `to`, `data` | Send WebRTC setup data to one member of your room. |
+| `ping` | none | Keep the socket alive. The server answers `pong`. |
+
+Rules for `join`:
+
+- `room` matches `^[A-Za-z0-9_-]{1,64}$`. The first member to join creates the room. The
+  server deletes the room when the last member leaves.
+- `nickname` has 1 to 32 characters after the server trims spaces.
+- `token` is a secret string of at least 16 characters that the client generates, for
+  example a UUID. The server derives your `peerId` from it: the first 16 hexadecimal
+  characters of the SHA-256 hash of the token. The same token always gives the same
+  `peerId`. Never send your token to other members.
+- `join` is safe to repeat. A repeated `join` with the same token and room updates your
+  nickname and attaches your current socket. A `join` with the same token and a different
+  room moves you to the new room.
+
+### Messages from the server
+
+| `type` | Fields | Meaning |
+| --- | --- | --- |
+| `joined` | `peerId`, `epoch`, `resumed`, `resumeGraceMs`, `iceServers`, `members` | Your `join` succeeded. `members` lists every other member. |
+| `member.joined` | `member` | A new member entered the room. |
+| `member.updated` | `member` | A member changed nickname, lost its socket or got it back. |
+| `member.left` | `peerId` | A member left, or its grace period ended. |
+| `signal` | `from`, `data` | WebRTC setup data from another member. |
+| `pong` | none | Answer to `ping`. |
+| `error` | `code` | A request failed. See the error codes below. |
+
+A `member` object looks like this:
+
+```json
+{ "peerId": "9f86d081884c7d65", "nickname": "ana", "connected": true }
+```
+
+`connected` is `false` while the member's socket is down and the server is holding its
+place.
+
+### Signal data
+
+`data` carries exactly one of `description` or `candidate`, plus a `generation` number:
+
+```json
+{ "generation": 0, "description": { "type": "offer", "sdp": "v=0..." } }
+```
+
+```json
+{ "generation": 0, "candidate": { "candidate": "candidate:1 1 udp ...", "sdpMid": "0", "sdpMLineIndex": 0 } }
+```
+
+A `candidate` of `null` means that the sender has no more candidates.
+
+`generation` identifies one `RTCPeerConnection` between two members. It starts at `0`. When
+a side replaces a broken connection with a new one, it adds 1. The receiver applies these
+rules:
+
+- Lower than its current generation: ignore the message.
+- Equal: apply the message to the current connection.
+- Higher: discard the current connection, create a new one with that generation, then
+  apply the message.
+
+The server does not read `description` or `candidate`. It only checks the shape of `data`
+and forwards it.
+
+### Error codes
+
+| `code` | Cause | What the client should do |
+| --- | --- | --- |
+| `invalid_message` | The message is not valid JSON or breaks a rule above. | Fix the client. |
+| `room_full` | The room already has `room.maxMembers` members. | Tell the user. Do not retry automatically. |
+| `not_joined` | `signal` was sent before a successful `join`. | Send `join` first. |
+| `peer_not_found` | The `to` member is not in your room. | Ignore it. A `member.left` message follows or has already arrived. |
+
+### Example session
+
+This script connects two clients to a local server and prints what each one receives. Save
+it as `demo.ts` and run it with `bun demo.ts` while the server is running.
+
+```ts
+function connect(name: string, token: string): WebSocket {
+  const socket = new WebSocket("ws://localhost:3000/ws");
+  socket.onopen = () => {
+    socket.send(JSON.stringify({ type: "join", room: "demo", nickname: name, token }));
+  };
+  socket.onmessage = (event) => console.log(name, "received", event.data);
+  return socket;
+}
+
+const ana = connect("ana", crypto.randomUUID());
+await Bun.sleep(200);
+const ben = connect("ben", crypto.randomUUID());
+await Bun.sleep(200);
+ben.send(JSON.stringify({ type: "leave" }));
+await Bun.sleep(200);
+ana.close();
+ben.close();
+```
+
+The output looks like this. Identifiers differ on every run, long fields are shortened
+here, and the second and third lines can appear in either order:
+
+```text
+ana received {"type":"joined","peerId":"3c1f...","resumed":false,"members":[], ...}
+ana received {"type":"member.joined","member":{"peerId":"a07b...","nickname":"ben","connected":true}}
+ben received {"type":"joined","peerId":"a07b...","resumed":false,"members":[{"peerId":"3c1f...","nickname":"ana","connected":true}], ...}
+ana received {"type":"member.left","peerId":"a07b..."}
+```
+
+In a real client, both members now create an `RTCPeerConnection` for each other and
+exchange `signal` messages. Both sides may send an offer at the same time. Clients resolve
+that collision with the WebRTC "perfect negotiation" pattern: the member with the smaller
+`peerId` (string comparison) is the polite side and accepts the other offer.
+
+## Reconnection rules
+
+These rules let a call survive network changes and server restarts.
+
+**A member's socket drops** (network change, sleep, tunnel). The server keeps the member's
+place for `session.resumeGraceMs`. The other members receive `member.updated` with
+`connected: false`. Then one of two things happens:
+
+- The member reconnects in time and sends `join` with the same token. It receives `joined`
+  with `resumed: true`, and the others receive `member.updated` with `connected: true`.
+- The grace period ends first. The others receive `member.left`. If the member returns
+  later with the same token, it enters as a new member with the same `peerId` and
+  receives `resumed: false`.
+
+**The server restarts.** The server does not save rooms to disk. Each client reconnects and
+sends `join` again, which creates the room again with the same `peerId` for every member.
+Clients detect the restart because `epoch` in `joined` changed. Audio between members
+continues during the restart because it does not use the server.
+
+**A signal targets a member whose socket is down.** The server drops the signal and sends
+no error. The sender negotiates again when it receives `member.updated` with
+`connected: true`.
+
+**Clients must send `ping` regularly.** The server closes a socket that is silent for
+`server.idleTimeoutSec`. The provided clients send `ping` every 5 seconds and reconnect
+when no `pong` arrives for 12 seconds.
+
+## Limits
+
+- Rooms are peer-to-peer meshes. Each member uploads its audio once per other member, so
+  rooms are limited to 8 members by default.
+- There are no accounts and no room passwords. Anyone who knows a room name and the server
+  address can join. Use room names that are hard to guess if that matters to you.
+- State is in memory in one process. There is no clustering.
