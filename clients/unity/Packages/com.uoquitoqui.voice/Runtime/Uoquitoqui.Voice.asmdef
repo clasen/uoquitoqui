@@ -1,0 +1,6 @@
+{
+  "name": "Uoquitoqui.Voice",
+  "rootNamespace": "Uoquitoqui.Voice",
+  "references": ["Unity.WebRTC"],
+  "autoReferenced": true
+}
