@@ -1,0 +1,14 @@
+{
+  "name": "@uoquitoqui/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@uoquitoqui/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5"
+  }
+}

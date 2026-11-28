@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>uoquitoqui</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <main>
+      <section id="lobby" hidden>
+        <h1>uoquitoqui</h1>
+        <form id="lobby-form">
+          <input id="room-input" placeholder="Sala" autocomplete="off" autofocus required />
+          <button type="submit">Entrar</button>
+          <button type="button" id="random-room" class="secondary">Sala nueva</button>
+        </form>
+        <p id="lobby-error" class="error" role="alert"></p>
+      </section>
+
+      <section id="room" hidden>
+        <header>
+          <h1 id="room-name"></h1>
+          <span id="signaling-status"></span>
+        </header>
+
+        <ul id="members"></ul>
+
+        <div class="controls">
+          <button id="mute">Silenciar</button>
+          <button id="leave" class="secondary">Salir</button>
+        </div>
+
+        <label>
+          Apodo
+          <input id="nickname" autocomplete="off" />
+        </label>
+        <label>
+          Micrófono
+          <select id="input-device"></select>
+        </label>
+        <label id="output-field">
+          Salida
+          <select id="output-device"></select>
+        </label>
+      </section>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
