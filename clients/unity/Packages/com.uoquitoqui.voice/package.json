@@ -4,6 +4,10 @@
   "displayName": "Uoquitoqui Voice",
   "description": "Voice rooms over WebRTC with automatic reconnection.",
   "unity": "6000.0",
+  "keywords": ["webrtc", "voice", "voice-chat", "multiplayer", "p2p", "mobile"],
+  "author": {
+    "name": "Martin Clasen"
+  },
   "dependencies": {
     "com.unity.webrtc": "3.0.0"
   }

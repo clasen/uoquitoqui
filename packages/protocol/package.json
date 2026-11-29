@@ -1,5 +1,9 @@
 {
   "name": "@uoquitoqui/protocol",
+  "version": "0.1.0",
+  "description": "Signaling message types shared by the uoquitoqui server and web client.",
+  "keywords": ["webrtc", "signaling", "protocol", "websocket", "typescript"],
+  "author": "Martin Clasen",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",

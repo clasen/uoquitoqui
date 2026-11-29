@@ -1,5 +1,9 @@
 {
   "name": "@uoquitoqui/server",
+  "version": "0.1.0",
+  "description": "Signaling server for uoquitoqui voice rooms. Runs standalone or as a roster-server site.",
+  "keywords": ["webrtc", "signaling", "voice", "websocket", "bun", "roster-server"],
+  "author": "Martin Clasen",
   "private": true,
   "type": "module",
   "scripts": {

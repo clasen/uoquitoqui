@@ -1,5 +1,9 @@
 {
   "name": "@uoquitoqui/web",
+  "version": "0.1.0",
+  "description": "Browser client for uoquitoqui voice rooms, with automatic reconnection.",
+  "keywords": ["webrtc", "voice", "voice-chat", "browser", "p2p", "mesh"],
+  "author": "Martin Clasen",
   "private": true,
   "type": "module",
   "scripts": {
