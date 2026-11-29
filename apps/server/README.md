@@ -68,8 +68,8 @@ All settings are in [`src/config.ts`](src/config.ts). Edit the file and restart 
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `server.port` | `3000` | TCP port for HTTP and WebSocket. |
-| `server.development` | `true` unless `NODE_ENV=production` | Enables Bun hot reload for the web client. |
+| `server.port` | `3000` | TCP port for HTTP and WebSocket. Not used under roster-server, which owns the listener. |
+| `server.development` | `true` unless `NODE_ENV=production` | When `true`, every page load rebuilds the web client, so edits appear on reload. When `false`, the client is built once at startup and minified. |
 | `server.maxPayloadBytes` | `65536` | Largest WebSocket message the server accepts. |
 | `server.idleTimeoutSec` | `30` | The server closes a socket that is silent for this long. |
 | `room.maxMembers` | `8` | Largest number of members in one room. |
@@ -100,8 +100,19 @@ visible to anyone who can join a room.
 
 ## Deploy
 
-Browsers allow microphone access only on `https://` pages and on `localhost`. In
-production, put the server behind a reverse proxy that provides TLS.
+Browsers allow microphone access only on `https://` pages and on `localhost`, so a
+deployed server needs TLS. There are two ways to provide it:
+
+| Method | Use it when |
+| --- | --- |
+| [Behind a reverse proxy](#behind-a-reverse-proxy) | You test on a host without your own domain, or you already run a proxy such as Caddy. |
+| [As a roster-server site](#as-a-roster-server-site) | You host the server next to other sites with [roster-server](https://www.npmjs.com/package/roster-server), which manages the certificates. |
+
+Both methods run the same code. The server is one site factory,
+[`createSite`](src/site.ts), that serves the web client and handles the signaling
+WebSocket. The standalone server and roster-server both call that factory.
+
+### Behind a reverse proxy
 
 Start the server in production mode:
 
@@ -137,6 +148,54 @@ voice.example.com {
 
 After this, the web client is at `https://voice.example.com/` and the signaling endpoint is
 `wss://voice.example.com/ws`.
+
+### As a roster-server site
+
+The file [`index.ts`](index.ts) in this folder exports the site factory in the shape that
+roster-server expects. Register this folder for your domain. roster-server must run on Bun
+1.4.3 or later, because the site uses Bun to build the web client.
+
+```js
+// server.mjs
+import Roster from 'roster-server';
+
+const roster = new Roster({
+    email: 'admin@example.com',
+    wwwPath: '/srv/www',
+    greenlockStorePath: '/srv/greenlock.d',
+    handleSignals: true
+});
+
+roster.register('voice.example.com', '/opt/uoquitoqui/apps/server');
+await roster.start();
+```
+
+```bash
+NODE_ENV=production bun server.mjs
+```
+
+Run `bun install` in `/opt/uoquitoqui` first. roster-server obtains the certificate, runs
+the site in its own process and restarts it if it crashes. The web client is then at
+`https://voice.example.com/` and the signaling endpoint is `wss://voice.example.com/ws`.
+
+To try this without certificates, pass `local: true` to `Roster` and read the address from
+`roster.getUrl('voice.example.com')`.
+
+To build the site with different settings, or to mount it in another `node:http` server,
+call the factory yourself. It takes a host object with `on('upgrade', listener)` and
+`onClose(hook)`, and returns a `(request, response)` handler:
+
+```ts
+import { config } from "/opt/uoquitoqui/apps/server/src/config";
+import { createSite } from "/opt/uoquitoqui/apps/server/src/site";
+
+export default createSite({ ...config, room: { maxMembers: 4 } });
+```
+
+Save that file as `index.ts` in a folder of your `wwwPath`, for example
+`/srv/www/voice.example.com/index.ts`, and roster-server discovers it.
+
+### One instance only
 
 The server keeps all state in memory and needs no database. Run one instance only: two
 instances do not share rooms.

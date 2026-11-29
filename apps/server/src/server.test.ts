@@ -51,9 +51,8 @@ class Client {
 }
 
 test("clients restore the room with the same identities after a server restart", async () => {
-  let server = createServer(testConfig(0));
+  let server = await createServer(testConfig(0));
   const port = server.port;
-  if (port === undefined) throw new Error("server has no port");
 
   const ana = new Client("ana");
   const beto = new Client("beto");
@@ -67,7 +66,7 @@ test("clients restore the room with the same identities after a server restart",
   const dropped = Promise.all([ana.closed(), beto.closed()]);
   await server.stop();
   await dropped;
-  server = createServer(testConfig(port));
+  server = await createServer(testConfig(port));
 
   const anaAfter = await ana.connect(port);
   const betoAfter = await beto.connect(port);
