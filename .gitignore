@@ -1,6 +1,10 @@
 # Dependencies
 node_modules/
 
+# npm package build output (apps/server/build.ts)
+/apps/server/dist/
+/apps/server/LICENSE
+
 # Secrets and local overrides
 .env
 .env.*

@@ -2,13 +2,14 @@ import { createServer as createHttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Config } from "./config";
 import { createSite } from "./site";
+import type { OpenWeb } from "./web";
 
 /** Runs the site on its own HTTP listener, for development and behind a reverse proxy. */
-export async function createServer(config: Config) {
+export async function createServer(config: Config, openWeb: OpenWeb) {
   const server = createHttpServer();
   const closeHooks: Array<() => void | Promise<void>> = [];
 
-  const handle = createSite(config)({
+  const handle = createSite(config, openWeb)({
     on: (event, listener) => server.on(event, listener),
     onClose: (hook) => closeHooks.push(hook),
   });

@@ -32,7 +32,7 @@ In Unity, open **Window > Package Manager**, press **+** and choose **Install pa
 git URL**. Enter the repository URL followed by the path of the package inside it:
 
 ```text
-https://github.com/<owner>/<repo>.git?path=clients/unity/Packages/com.uoquitoqui.voice
+https://github.com/clasen/uoquitoqui.git?path=clients/unity/Packages/com.uoquitoqui.voice
 ```
 
 To pin a version, add `#<tag-or-commit>` at the end. The same line works in
@@ -41,7 +41,7 @@ To pin a version, add `#<tag-or-commit>` at the end. The same line works in
 ```json
 {
   "dependencies": {
-    "com.uoquitoqui.voice": "https://github.com/<owner>/<repo>.git?path=clients/unity/Packages/com.uoquitoqui.voice"
+    "com.uoquitoqui.voice": "https://github.com/clasen/uoquitoqui.git?path=clients/unity/Packages/com.uoquitoqui.voice"
   }
 }
 ```

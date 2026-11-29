@@ -1,13 +1,31 @@
 {
-  "name": "uoquitoqui",
+  "name": "uoquitoqui-monorepo",
   "version": "0.1.0",
-  "description": "WebRTC voice rooms: a signaling server, a web client and a Unity package.",
-  "keywords": ["webrtc", "voice", "voice-chat", "signaling", "p2p", "mesh", "bun", "unity"],
-  "author": "Martin Clasen",
   "private": true,
-  "workspaces": ["packages/*", "apps/*"],
+  "description": "WebRTC voice rooms: a signaling server, a web client and a Unity package.",
+  "keywords": [
+    "webrtc",
+    "voice",
+    "voice-chat",
+    "signaling",
+    "p2p",
+    "mesh",
+    "bun",
+    "unity"
+  ],
+  "author": "Martin Clasen",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/clasen/uoquitoqui.git"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "dev": "bun apps/server/src/index.ts",
+    "build": "bun apps/server/build.ts",
     "test": "bun test",
     "typecheck": "bun --filter '*' typecheck"
   }

@@ -1,21 +1,53 @@
 {
-  "name": "@uoquitoqui/server",
+  "name": "uoquitoqui",
   "version": "0.1.0",
-  "description": "Signaling server for uoquitoqui voice rooms. Runs standalone or as a roster-server site.",
-  "keywords": ["webrtc", "signaling", "voice", "websocket", "bun", "roster-server"],
+  "description": "WebRTC voice rooms: a signaling server with a built-in web client. Runs standalone or as a roster-server site.",
+  "keywords": [
+    "webrtc",
+    "voice",
+    "voice-chat",
+    "signaling",
+    "websocket",
+    "p2p",
+    "mesh",
+    "bun",
+    "roster-server"
+  ],
   "author": "Martin Clasen",
-  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/clasen/uoquitoqui.git",
+    "directory": "apps/server"
+  },
+  "homepage": "https://github.com/clasen/uoquitoqui/tree/master/apps/server#readme",
+  "bugs": {
+    "url": "https://github.com/clasen/uoquitoqui/issues"
+  },
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/types/apps/server/src/package.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "bun": ">=1.2"
+  },
   "scripts": {
+    "build": "bun build.ts",
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@uoquitoqui/protocol": "workspace:*",
     "ws": "^8.23.1"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/ws": "^8.18.2",
+    "@uoquitoqui/protocol": "workspace:*",
     "typescript": "^5"
   }
 }

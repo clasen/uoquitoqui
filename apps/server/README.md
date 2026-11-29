@@ -9,7 +9,8 @@ Audio never passes through this server. Members send audio directly to each othe
 
 ## Contents
 
-- [Run it](#run-it)
+- [Install from npm](#install-from-npm)
+- [Run it from the repository](#run-it-from-the-repository)
 - [Use cases](#use-cases)
 - [Configuration](#configuration)
 - [Deploy](#deploy)
@@ -17,7 +18,39 @@ Audio never passes through this server. Members send audio directly to each othe
 - [Reconnection rules](#reconnection-rules)
 - [Limits](#limits)
 
-## Run it
+## Install from npm
+
+The npm package `uoquitoqui` contains this server and the web client, already built. It
+runs on [Bun](https://bun.sh) 1.2 or later.
+
+```bash
+bun add uoquitoqui
+```
+
+Start a server on port 3000:
+
+```ts
+// server.ts
+import { config, createServer } from "uoquitoqui";
+
+const server = await createServer(config);
+console.log(`listening on http://localhost:${server.port}`);
+```
+
+```bash
+bun server.ts
+```
+
+The package exports:
+
+| Export | Purpose |
+| --- | --- |
+| `createServer(config)` | Starts an HTTP listener on `config.server.port`. Resolves to `{ port, stop() }`. |
+| `createSite(config)` | Returns the site factory, to mount in [roster-server](#as-a-roster-server-site) or in your own `node:http` server. |
+| `config` | The default [configuration](#configuration). Copy it and change the values that you need. |
+| `SIGNALING_PATH`, `limits` and the message types | The [protocol](#protocol) constants and TypeScript types, for writing your own client. |
+
+## Run it from the repository
 
 You need [Bun](https://bun.sh) 1.2 or later. Run these commands from the repository root.
 
@@ -64,12 +97,25 @@ does not care which client connects.
 
 ## Configuration
 
-All settings are in [`src/config.ts`](src/config.ts). Edit the file and restart the server.
+The defaults are in [`src/config.ts`](src/config.ts). With the npm package, pass your own
+values:
+
+```ts
+import { config, createServer } from "uoquitoqui";
+
+await createServer({
+  ...config,
+  server: { ...config.server, port: 8080 },
+  room: { maxMembers: 4 },
+});
+```
+
+In the repository, edit the file and restart the server.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `server.port` | `3000` | TCP port for HTTP and WebSocket. Not used under roster-server, which owns the listener. |
-| `server.development` | `true` unless `NODE_ENV=production` | When `true`, every page load rebuilds the web client, so edits appear on reload. When `false`, the client is built once at startup and minified. |
+| `server.development` | `true` unless `NODE_ENV=production` | Repository only. When `true`, every page load rebuilds the web client, so edits appear on reload. When `false`, the client is built once at startup and minified. The npm package ignores this setting because its web client is already built. |
 | `server.maxPayloadBytes` | `65536` | Largest WebSocket message the server accepts. |
 | `server.idleTimeoutSec` | `30` | The server closes a socket that is silent for this long. |
 | `room.maxMembers` | `8` | Largest number of members in one room. |
@@ -108,13 +154,13 @@ deployed server needs TLS. There are two ways to provide it:
 | [Behind a reverse proxy](#behind-a-reverse-proxy) | You test on a host without your own domain, or you already run a proxy such as Caddy. |
 | [As a roster-server site](#as-a-roster-server-site) | You host the server next to other sites with [roster-server](https://www.npmjs.com/package/roster-server), which manages the certificates. |
 
-Both methods run the same code. The server is one site factory,
-[`createSite`](src/site.ts), that serves the web client and handles the signaling
-WebSocket. The standalone server and roster-server both call that factory.
+Both methods run the same code. The server is one site factory, `createSite`, that serves
+the web client and handles the signaling WebSocket. The standalone server and roster-server both call that factory.
 
 ### Behind a reverse proxy
 
-Start the server in production mode:
+Start the server in production mode. This example runs from the repository. With the npm
+package, run your own `server.ts` from [Install from npm](#install-from-npm) instead.
 
 ```bash
 NODE_ENV=production bun apps/server/src/index.ts
@@ -151,13 +197,17 @@ After this, the web client is at `https://voice.example.com/` and the signaling 
 
 ### As a roster-server site
 
-The file [`index.ts`](index.ts) in this folder exports the site factory in the shape that
-roster-server expects. Register this folder for your domain. roster-server must run on Bun
-1.4.3 or later, because the site uses Bun to build the web client.
+Install the package next to your roster-server script and register the site factory for
+your domain. roster-server must run on Bun.
+
+```bash
+bun add uoquitoqui roster-server
+```
 
 ```js
 // server.mjs
 import Roster from 'roster-server';
+import { config, createSite } from 'uoquitoqui';
 
 const roster = new Roster({
     email: 'admin@example.com',
@@ -166,34 +216,37 @@ const roster = new Roster({
     handleSignals: true
 });
 
-roster.register('voice.example.com', '/opt/uoquitoqui/apps/server');
+roster.register('voice.example.com', createSite(config));
 await roster.start();
 ```
 
 ```bash
-NODE_ENV=production bun server.mjs
+bun server.mjs
 ```
 
-Run `bun install` in `/opt/uoquitoqui` first. roster-server obtains the certificate, runs
-the site in its own process and restarts it if it crashes. The web client is then at
+roster-server obtains the certificate. The web client is then at
 `https://voice.example.com/` and the signaling endpoint is `wss://voice.example.com/ws`.
 
 To try this without certificates, pass `local: true` to `Roster` and read the address from
 `roster.getUrl('voice.example.com')`.
 
-To build the site with different settings, or to mount it in another `node:http` server,
-call the factory yourself. It takes a host object with `on('upgrade', listener)` and
-`onClose(hook)`, and returns a `(request, response)` handler:
+To let roster-server discover the site and run it in its own process, save this file as
+`index.ts` in a folder of your `wwwPath`, for example `/srv/www/voice.example.com/index.ts`:
 
 ```ts
-import { config } from "/opt/uoquitoqui/apps/server/src/config";
-import { createSite } from "/opt/uoquitoqui/apps/server/src/site";
+import { config, createSite } from "uoquitoqui";
 
 export default createSite({ ...config, room: { maxMembers: 4 } });
 ```
 
-Save that file as `index.ts` in a folder of your `wwwPath`, for example
-`/srv/www/voice.example.com/index.ts`, and roster-server discovers it.
+To run the site from a clone of the repository, register the folder that contains this
+README, for example `roster.register('voice.example.com', '/opt/uoquitoqui/apps/server')`.
+Run `bun install` in the clone first. In this mode the site builds the web client at
+startup, which needs Bun 1.4.3 or later.
+
+The factory also works without roster-server. It takes a host object with
+`on('upgrade', listener)` and `onClose(hook)`, and returns a `(request, response)` handler
+for a `node:http` server.
 
 ### One instance only
 
@@ -203,7 +256,8 @@ instances do not share rooms.
 ## Protocol
 
 Clients connect to `/ws` and exchange JSON text messages. Every message has a `type` field.
-The TypeScript types are in [`packages/protocol/src/index.ts`](../../packages/protocol/src/index.ts).
+The TypeScript types are in [`packages/protocol/src/index.ts`](../../packages/protocol/src/index.ts)
+and the npm package exports them, for example `import type { ServerMessage } from "uoquitoqui"`.
 
 ### Messages from the client
 

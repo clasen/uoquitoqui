@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "../..",
+    "outDir": "dist/types",
+    "paths": { "@uoquitoqui/protocol": ["../../packages/protocol/src/index.ts"] }
+  },
+  "include": ["src/package.ts"]
+}

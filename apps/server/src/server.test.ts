@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { SIGNALING_PATH, type ClientMessage, type ServerMessage } from "@uoquitoqui/protocol";
 import type { Config } from "./config";
 import { createServer } from "./server";
+import { sourceWeb } from "./web-source";
 
 function testConfig(port: number): Config {
   return {
@@ -51,7 +52,7 @@ class Client {
 }
 
 test("clients restore the room with the same identities after a server restart", async () => {
-  let server = await createServer(testConfig(0));
+  let server = await createServer(testConfig(0), sourceWeb);
   const port = server.port;
 
   const ana = new Client("ana");
@@ -66,7 +67,7 @@ test("clients restore the room with the same identities after a server restart",
   const dropped = Promise.all([ana.closed(), beto.closed()]);
   await server.stop();
   await dropped;
-  server = await createServer(testConfig(port));
+  server = await createServer(testConfig(port), sourceWeb);
 
   const anaAfter = await ana.connect(port);
   const betoAfter = await beto.connect(port);

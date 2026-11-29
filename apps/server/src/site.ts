@@ -1,13 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { SIGNALING_PATH } from "@uoquitoqui/protocol";
 import { WebSocketServer, type WebSocket } from "ws";
 import type { Config } from "./config";
 import { Hub } from "./hub";
-
-const WEB_ENTRY = join(import.meta.dir, "../../web/index.html");
-const WEB_INDEX = "/index.html";
+import { WEB_INDEX, type OpenWeb } from "./web";
 
 /**
  * The part of an HTTP server a site needs. A roster-server virtual server satisfies it, and
@@ -23,29 +20,17 @@ export type RequestHandler = (request: IncomingMessage, response: ServerResponse
 /** Same shape as roster-server's SiteFactory: must return synchronously. */
 export type Site = (host: SiteHost) => RequestHandler;
 
-type Asset = { type: string; body: Uint8Array };
-
-async function buildWeb(minify: boolean): Promise<Map<string, Asset>> {
-  const result = await Bun.build({ entrypoints: [WEB_ENTRY], minify });
-  const assets = new Map<string, Asset>();
-  for (const output of result.outputs) {
-    assets.set(`/${output.path.replace(/^\.\//, "")}`, { type: output.type, body: new Uint8Array(await output.arrayBuffer()) });
-  }
-  if (!assets.has(WEB_INDEX)) throw new Error(`web build produced no ${WEB_INDEX}`);
-  return assets;
-}
-
 function pathOf(request: IncomingMessage): string {
   return new URL(request.url ?? "/", "http://localhost").pathname;
 }
 
 /** The whole server as one site: the web client over HTTP and signaling over WebSocket. */
-export function createSite(config: Config): Site {
+export function createSite(config: Config, openWeb: OpenWeb): Site {
   return (host) => {
     const hub = new Hub(config);
     const sockets = new WebSocketServer({ noServer: true, maxPayload: config.server.maxPayloadBytes });
     const idleTimers = new Map<WebSocket, ReturnType<typeof setTimeout>>();
-    let web = buildWeb(!config.server.development);
+    const web = openWeb(config);
 
     const watchIdle = (socket: WebSocket) => {
       clearTimeout(idleTimers.get(socket));
@@ -93,9 +78,7 @@ export function createSite(config: Config): Site {
         return;
       }
       const pathname = pathOf(request) === "/" ? WEB_INDEX : pathOf(request);
-      // In development every page load picks up edits to the web client.
-      if (config.server.development && pathname === WEB_INDEX) web = buildWeb(false);
-      const asset = (await web).get(pathname);
+      const asset = await web(pathname);
       if (!asset) {
         response.writeHead(404).end("Not found");
         return;
