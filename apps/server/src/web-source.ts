@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { requireIndex, WEB_INDEX, type Asset, type OpenWeb } from "./web";
 
-export const WEB_ENTRY = join(import.meta.dir, "../../web/index.html");
+export const WEB_ENTRY = join(import.meta.dir, "../../../clients/web/index.html");
 
 async function buildWeb(minify: boolean): Promise<Map<string, Asset>> {
   const result = await Bun.build({ entrypoints: [WEB_ENTRY], minify });

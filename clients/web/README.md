@@ -4,7 +4,7 @@ A browser voice room. Open a link, allow the microphone, and talk with everyone 
 opened the same link. There is nothing to install and no account.
 
 The client is plain TypeScript with no runtime dependencies. The
-[server](../server/README.md) bundles it and serves it, so there is no separate build step.
+[server](../../apps/server/README.md) bundles it and serves it, so there is no separate build step.
 
 ## Contents
 
@@ -34,7 +34,7 @@ the same room in two tabs and use headphones to avoid feedback.
 
 Browsers allow microphone access only on `https://` pages and on `localhost`. To test from
 a phone or another computer, deploy the server behind TLS as described in the
-[server README](../server/README.md#deploy).
+[server README](../../apps/server/README.md#deploy).
 
 ## Use cases
 
@@ -47,7 +47,7 @@ random name, and send the address bar URL to the other people. Example:
 it.
 
 **Talk to players of a Unity build.** Join the same room name that the game uses. The web
-client and the [Unity package](../../clients/unity/Packages/com.uoquitoqui.voice/README.md)
+client and the [Unity package](../unity/Packages/com.uoquitoqui.voice/README.md)
 connect to each other.
 
 **Test a Unity integration without a second device.** Keep a browser tab in the room while
@@ -121,7 +121,7 @@ Timing values are in [`src/config.ts`](src/config.ts). Edit the file and reload 
 | `voice.levelIntervalMs` | `100` | How often the audio level is measured. |
 
 STUN and TURN servers are configured on the server, which sends them to the client. See
-[Add a TURN server](../server/README.md#add-a-turn-server).
+[Add a TURN server](../../apps/server/README.md#add-a-turn-server).
 
 ## Source layout
 

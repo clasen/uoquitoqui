@@ -17,7 +17,7 @@ namespace Uoquitoqui.Voice
     /// <summary>
     /// One RTCPeerConnection per room member. A peer is only torn down when the server says the
     /// member left; every other failure is retried forever (ICE restart, then a new connection).
-    /// Mirrors apps/web/src/mesh.ts.
+    /// Mirrors clients/web/src/mesh.ts.
     /// </summary>
     internal sealed class VoiceMesh
     {

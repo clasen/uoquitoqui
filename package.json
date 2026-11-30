@@ -21,7 +21,8 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "clients/web"
   ],
   "scripts": {
     "dev": "bun apps/server/src/index.ts",

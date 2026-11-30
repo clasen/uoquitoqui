@@ -5,7 +5,7 @@ they leave. The package recovers from network changes, server restarts and unplu
 microphones, with no code on your side.
 
 It connects to the [uoquitoqui server](../../../../apps/server/README.md) and is compatible
-with the [web client](../../../../apps/web/README.md): Unity players and browser users in
+with the [web client](../../../web/README.md): Unity players and browser users in
 the same room hear each other.
 
 Requires Unity 6000.0 or later. The target platforms are iOS and Android. The package also

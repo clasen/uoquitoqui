@@ -1,7 +1,7 @@
 # uoquitoqui server
 
 The signaling server for uoquitoqui voice rooms. It tracks who is in each room and relays
-WebRTC setup messages between members. It also serves the [web client](../web/README.md) on
+WebRTC setup messages between members. It also serves the [web client](../../clients/web/README.md) on
 the same port.
 
 Audio never passes through this server. Members send audio directly to each other

@@ -12,7 +12,7 @@ changes and server restarts, and end only when a member leaves.
 | Part | Folder | What it is | Documentation |
 | --- | --- | --- | --- |
 | Server | [`apps/server`](apps/server) | Signaling server. It also serves the web client. Published on npm as [`uoquitoqui`](https://www.npmjs.com/package/uoquitoqui). | [README](apps/server/README.md) |
-| Web client | [`apps/web`](apps/web) | Browser voice room. The room name is the part of the URL after `#`. | [README](apps/web/README.md) |
+| Web client | [`clients/web`](clients/web) | Browser voice room. The room name is the part of the URL after `#`. | [README](clients/web/README.md) |
 | Unity package | [`clients/unity/Packages/com.uoquitoqui.voice`](clients/unity/Packages/com.uoquitoqui.voice) | `VoiceRoom` component for iOS and Android games. | [README](clients/unity/Packages/com.uoquitoqui.voice/README.md) |
 | Protocol | [`packages/protocol`](packages/protocol) | TypeScript types of the signaling messages, shared by the server and the web client. | [Protocol reference](apps/server/README.md#protocol) |
 
