@@ -75,7 +75,7 @@ You need [Bun](https://bun.sh) 1.2 or later. Run these commands from the reposit
 | `bun run build` | Builds the npm package into `apps/server/dist`. |
 
 The folder [`clients/unity`](clients/unity) is a Unity project with a demo scene that uses
-the package. Open it with Unity 6000.0 or later.
+the package. The project was created with Unity 6000.2.
 
 ## How a call works
 
