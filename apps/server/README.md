@@ -21,16 +21,17 @@ Audio never passes through this server. Members send audio directly to each othe
 ## Install from npm
 
 The npm package `uoquitoqui` contains this server and the web client, already built. It
-runs on [Bun](https://bun.sh) 1.2 or later.
+runs on [Node.js](https://nodejs.org) 20 or later and on [Bun](https://bun.sh) 1.2 or
+later.
 
 ```bash
-bun add uoquitoqui
+npm install uoquitoqui
 ```
 
 Start a server on port 3000:
 
-```ts
-// server.ts
+```js
+// server.mjs
 import { config, createServer } from "uoquitoqui";
 
 const server = await createServer(config);
@@ -38,8 +39,10 @@ console.log(`listening on http://localhost:${server.port}`);
 ```
 
 ```bash
-bun server.ts
+node server.mjs
 ```
+
+With Bun, use `bun add uoquitoqui` and `bun server.mjs`.
 
 The package exports:
 
@@ -52,7 +55,9 @@ The package exports:
 
 ## Run it from the repository
 
-You need [Bun](https://bun.sh) 1.2 or later. Run these commands from the repository root.
+Working on the repository needs [Bun](https://bun.sh) 1.2 or later: it runs the TypeScript
+sources, builds the web client and runs the tests. The published npm package does not need
+Bun. Run these commands from the repository root.
 
 ```bash
 bun install
@@ -160,7 +165,7 @@ the web client and handles the signaling WebSocket. The standalone server and ro
 ### Behind a reverse proxy
 
 Start the server in production mode. This example runs from the repository. With the npm
-package, run your own `server.ts` from [Install from npm](#install-from-npm) instead.
+package, run your own `server.mjs` from [Install from npm](#install-from-npm) instead.
 
 ```bash
 NODE_ENV=production bun apps/server/src/index.ts
@@ -198,10 +203,10 @@ After this, the web client is at `https://voice.example.com/` and the signaling 
 ### As a roster-server site
 
 Install the package next to your roster-server script and register the site factory for
-your domain. roster-server must run on Bun.
+your domain.
 
 ```bash
-bun add uoquitoqui roster-server
+npm install uoquitoqui roster-server
 ```
 
 ```js
@@ -221,7 +226,7 @@ await roster.start();
 ```
 
 ```bash
-bun server.mjs
+node server.mjs
 ```
 
 roster-server obtains the certificate. The web client is then at

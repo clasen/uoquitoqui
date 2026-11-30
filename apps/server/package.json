@@ -1,7 +1,7 @@
 {
   "name": "uoquitoqui",
-  "version": "0.1.0",
-  "description": "WebRTC voice rooms: a signaling server with a built-in web client. Runs standalone or as a roster-server site.",
+  "version": "0.1.1",
+  "description": "WebRTC voice rooms: a signaling server with a built-in web client. Runs on Node.js or Bun, standalone or as a roster-server site.",
   "keywords": [
     "webrtc",
     "voice",
@@ -10,8 +10,9 @@
     "websocket",
     "p2p",
     "mesh",
-    "bun",
-    "roster-server"
+    "roster-server",
+    "node",
+    "bun"
   ],
   "author": "Martin Clasen",
   "license": "MIT",
@@ -35,6 +36,7 @@
     "dist"
   ],
   "engines": {
+    "node": ">=20",
     "bun": ">=1.2"
   },
   "scripts": {

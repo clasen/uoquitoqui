@@ -16,7 +16,7 @@ const server = await Bun.build({
   entrypoints: [join(root, "src/package.ts")],
   outdir: dist,
   naming: "index.js",
-  target: "bun",
+  target: "node",
   external: ["ws"],
 });
 if (!server.success) throw new AggregateError(server.logs, "server bundle failed");
