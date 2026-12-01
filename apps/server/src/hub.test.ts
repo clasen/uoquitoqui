@@ -9,7 +9,7 @@ function createHub(maxMembers = 8) {
   const hub = new Hub({
     room: { maxMembers },
     session: { resumeGraceMs: GRACE_MS },
-    ice: { servers: [], transportPolicy: "all" },
+    ice: { servers: [] },
   });
   hubs.push(hub);
   return hub;

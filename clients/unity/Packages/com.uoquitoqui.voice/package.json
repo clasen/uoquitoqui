@@ -1,6 +1,6 @@
 {
   "name": "com.uoquitoqui.voice",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "displayName": "Uoquitoqui Voice",
   "description": "Voice rooms over WebRTC with automatic reconnection.",
   "unity": "6000.0",

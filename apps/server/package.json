@@ -1,6 +1,6 @@
 {
   "name": "uoquitoqui",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "WebRTC voice rooms: a signaling server with a built-in web client. Runs on Node.js or Bun, standalone or as a roster-server site.",
   "keywords": [
     "webrtc",

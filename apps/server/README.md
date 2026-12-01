@@ -126,7 +126,7 @@ In the repository, edit the file and restart the server.
 | `room.maxMembers` | `8` | Largest number of members in one room. |
 | `session.resumeGraceMs` | `30000` | How long a member keeps its place after its socket drops. |
 | `ice.servers` | One public STUN server | STUN and TURN servers that clients use. |
-| `ice.transportPolicy` | `"all"` | `"all"` lets members connect directly and use TURN only when needed. `"relay"` sends all audio through the TURN servers. See [Force TURN](#force-turn). |
+| `ice.transportPolicy` | `"all"` | Optional. `"all"` lets members connect directly and use TURN only when needed. `"relay"` sends all audio through the TURN servers. See [Force TURN](#force-turn). |
 
 ### Add a TURN server
 

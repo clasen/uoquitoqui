@@ -15,8 +15,11 @@ export type Config = {
   };
   ice: {
     servers: IceServer[];
-    /** `relay` forces every call through the TURN servers, to test them or to hide member addresses. */
-    transportPolicy: IceTransportPolicy;
+    /**
+     * `relay` forces every call through the TURN servers, to test them or to hide member addresses.
+     * Omitted means `all`.
+     */
+    transportPolicy?: IceTransportPolicy;
   };
 };
 
@@ -32,6 +35,5 @@ export const config: Config = {
   ice: {
     // Add TURN entries here ({ urls, username, credential }) for strict NATs.
     servers: [{ urls: ["stun:stun.l.google.com:19302"] }],
-    transportPolicy: "all",
   },
 };

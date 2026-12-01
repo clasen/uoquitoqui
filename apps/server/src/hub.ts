@@ -177,7 +177,7 @@ export class Hub {
       resumed,
       resumeGraceMs: this.config.session.resumeGraceMs,
       iceServers: this.config.ice.servers,
-      iceTransportPolicy: this.config.ice.transportPolicy,
+      iceTransportPolicy: this.config.ice.transportPolicy ?? "all",
       members,
     });
   }

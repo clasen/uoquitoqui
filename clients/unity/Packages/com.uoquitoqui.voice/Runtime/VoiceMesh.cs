@@ -91,7 +91,7 @@ namespace Uoquitoqui.Voice
                 .ToArray();
             _iceTransportPolicy = message.iceTransportPolicy switch
             {
-                "all" => RTCIceTransportPolicy.All,
+                null or "" or "all" => RTCIceTransportPolicy.All,
                 "relay" => RTCIceTransportPolicy.Relay,
                 _ => throw new InvalidOperationException(
                     $"Unknown iceTransportPolicy '{message.iceTransportPolicy}' in joined message."),
