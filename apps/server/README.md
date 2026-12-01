@@ -150,6 +150,48 @@ ice: {
 The server sends this list to every client in the `joined` message, so the credential is
 visible to anyone who can join a room.
 
+### Run your own TURN server
+
+If you do not have a TURN server, [coturn](https://github.com/coturn/coturn) is a good
+choice. It is a small native program, uses little memory, and runs as a system service
+without Docker. On Debian or Ubuntu:
+
+```bash
+sudo apt install coturn
+```
+
+Put this in `/etc/turnserver.conf`. Replace the realm and the password:
+
+```ini
+listening-port=3478
+realm=turn.example.com
+fingerprint
+lt-cred-mech
+user=voice:replace-with-your-secret
+min-port=49152
+max-port=65535
+no-cli
+no-multicast-peers
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+```
+
+```bash
+sudo systemctl enable --now coturn
+```
+
+- Open port 3478 for UDP and TCP, and ports 49152 to 65535 for UDP. Audio travels through
+  the second range.
+- If the machine is behind NAT, as on most cloud providers, add
+  `external-ip=YOUR_PUBLIC_IP`.
+- Keep the `denied-peer-ip` lines. They stop clients from using the TURN server to reach
+  the private network of the machine.
+
+Then add `turn:turn.example.com:3478` with the same user and password to `ice.servers`, and
+[force TURN](#force-turn) once to check that it works.
+
 ### Force TURN
 
 Members normally connect directly, so a call that works does not prove that your TURN server
