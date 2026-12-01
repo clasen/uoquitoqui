@@ -9,7 +9,7 @@ function testConfig(port: number): Config {
     server: { port, development: false, maxPayloadBytes: 64 * 1024, idleTimeoutSec: 30 },
     room: { maxMembers: 8 },
     session: { resumeGraceMs: 1_000 },
-    ice: { servers: [] },
+    ice: { servers: [], transportPolicy: "all" },
   };
 }
 

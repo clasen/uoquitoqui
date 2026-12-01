@@ -19,6 +19,9 @@ export type IceServer = {
   credential?: string;
 };
 
+/** `relay` makes clients send audio only through TURN servers. */
+export type IceTransportPolicy = "all" | "relay";
+
 export type SessionDescription = {
   type: "offer" | "answer" | "pranswer" | "rollback";
   sdp?: string;
@@ -65,6 +68,7 @@ export type JoinedMessage = {
   resumed: boolean;
   resumeGraceMs: number;
   iceServers: IceServer[];
+  iceTransportPolicy: IceTransportPolicy;
   /** Every other member of the room. */
   members: Member[];
 };

@@ -68,6 +68,7 @@ namespace Uoquitoqui.Voice
         public bool resumed;
         public int resumeGraceMs;
         public IceServerDto[] iceServers;
+        public string iceTransportPolicy;
         public MemberDto[] members;
         public MemberDto member;
         public string from;

@@ -63,6 +63,7 @@ namespace Uoquitoqui.Voice
         private string _selfId = "";
         private string _epoch;
         private RTCIceServer[] _iceServers = Array.Empty<RTCIceServer>();
+        private RTCIceTransportPolicy _iceTransportPolicy = RTCIceTransportPolicy.All;
 
         public VoiceMesh(MonoBehaviour host, VoiceSettings settings, AudioStreamTrack localTrack, Action<object> send)
         {
@@ -88,6 +89,13 @@ namespace Uoquitoqui.Voice
                     credential = server.credential,
                 })
                 .ToArray();
+            _iceTransportPolicy = message.iceTransportPolicy switch
+            {
+                "all" => RTCIceTransportPolicy.All,
+                "relay" => RTCIceTransportPolicy.Relay,
+                _ => throw new InvalidOperationException(
+                    $"Unknown iceTransportPolicy '{message.iceTransportPolicy}' in joined message."),
+            };
             var present = new HashSet<string>(message.members.Select(member => member.peerId));
 
             foreach (var id in _peers.Keys.ToArray())
@@ -215,7 +223,11 @@ namespace Uoquitoqui.Voice
             if (peer.Link != null) CloseLink(peer);
             peer.Generation = generation;
 
-            var configuration = new RTCConfiguration { iceServers = _iceServers };
+            var configuration = new RTCConfiguration
+            {
+                iceServers = _iceServers,
+                iceTransportPolicy = _iceTransportPolicy,
+            };
             var connection = new RTCPeerConnection(ref configuration);
             var link = new Link { Connection = connection };
             peer.Link = link;

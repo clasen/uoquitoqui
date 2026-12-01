@@ -1,4 +1,4 @@
-import type { IceServer } from "@uoquitoqui/protocol";
+import type { IceServer, IceTransportPolicy } from "@uoquitoqui/protocol";
 
 export type Config = {
   server: {
@@ -13,7 +13,11 @@ export type Config = {
     /** How long a member whose socket dropped keeps its place before the others see it leave. */
     resumeGraceMs: number;
   };
-  ice: { servers: IceServer[] };
+  ice: {
+    servers: IceServer[];
+    /** `relay` forces every call through the TURN servers, to test them or to hide member addresses. */
+    transportPolicy: IceTransportPolicy;
+  };
 };
 
 export const config: Config = {
@@ -28,5 +32,6 @@ export const config: Config = {
   ice: {
     // Add TURN entries here ({ urls, username, credential }) for strict NATs.
     servers: [{ urls: ["stun:stun.l.google.com:19302"] }],
+    transportPolicy: "all",
   },
 };

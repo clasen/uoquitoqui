@@ -1,4 +1,4 @@
-import type { IceServer, JoinedMessage, SignalData } from "@uoquitoqui/protocol";
+import type { IceServer, IceTransportPolicy, JoinedMessage, SignalData } from "@uoquitoqui/protocol";
 import { config } from "./config";
 
 export type PeerStatus = "connecting" | "connected" | "reconnecting";
@@ -46,6 +46,7 @@ export class Mesh {
   private selfId = "";
   private epoch: string | null = null;
   private iceServers: IceServer[] = [];
+  private iceTransportPolicy: IceTransportPolicy = "all";
 
   constructor(private readonly options: MeshOptions) {
     this.track = options.track;
@@ -58,6 +59,7 @@ export class Mesh {
     this.epoch = message.epoch;
     this.selfId = message.peerId;
     this.iceServers = message.iceServers;
+    this.iceTransportPolicy = message.iceTransportPolicy;
     const present = new Set(message.members.map((member) => member.peerId));
 
     for (const id of [...this.peers.keys()]) {
@@ -196,7 +198,10 @@ export class Mesh {
     peer.ignoreOffer = false;
     peer.settingRemoteAnswer = false;
 
-    const pc = new RTCPeerConnection({ iceServers: this.iceServers });
+    const pc = new RTCPeerConnection({
+      iceServers: this.iceServers,
+      iceTransportPolicy: this.iceTransportPolicy,
+    });
     peer.pc = pc;
     pc.addTrack(this.track, this.outbound);
 
