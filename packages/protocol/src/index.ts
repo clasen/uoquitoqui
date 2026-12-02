@@ -22,6 +22,19 @@ export type IceServer = {
 /** `relay` makes clients send audio only through TURN servers. */
 export type IceTransportPolicy = "all" | "relay";
 
+/** Opus frame lengths, in milliseconds, that a server may ask members to send. */
+export const AUDIO_PTIMES = [10, 20, 40, 60] as const;
+
+export type AudioPtime = (typeof AUDIO_PTIMES)[number];
+
+/** How members encode the audio they send. Applies to connections negotiated afterwards. */
+export type AudioSettings = {
+  /** Opus discontinuous transmission: almost no packets while the member is silent. */
+  dtx: boolean;
+  /** Milliseconds of audio per packet. */
+  ptime: AudioPtime;
+};
+
 export type SessionDescription = {
   type: "offer" | "answer" | "pranswer" | "rollback";
   sdp?: string;
@@ -69,6 +82,7 @@ export type JoinedMessage = {
   resumeGraceMs: number;
   iceServers: IceServer[];
   iceTransportPolicy: IceTransportPolicy;
+  audio: AudioSettings;
   /** Every other member of the room. */
   members: Member[];
 };

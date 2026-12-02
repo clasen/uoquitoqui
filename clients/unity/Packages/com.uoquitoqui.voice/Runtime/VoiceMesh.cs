@@ -64,6 +64,8 @@ namespace Uoquitoqui.Voice
         private string _epoch;
         private RTCIceServer[] _iceServers = Array.Empty<RTCIceServer>();
         private RTCIceTransportPolicy _iceTransportPolicy = RTCIceTransportPolicy.All;
+        private bool _dtx;
+        private int _ptime;
 
         public VoiceMesh(MonoBehaviour host, VoiceSettings settings, AudioStreamTrack localTrack, Action<object> send)
         {
@@ -96,6 +98,13 @@ namespace Uoquitoqui.Voice
                 _ => throw new InvalidOperationException(
                     $"Unknown iceTransportPolicy '{message.iceTransportPolicy}' in joined message."),
             };
+            // JsonUtility reads a missing audio object as a zero packet time.
+            if (message.audio == null || message.audio.ptime <= 0)
+            {
+                throw new InvalidOperationException("The joined message carries no audio settings.");
+            }
+            _dtx = message.audio.dtx;
+            _ptime = message.audio.ptime;
             var present = new HashSet<string>(message.members.Select(member => member.peerId));
 
             foreach (var id in _peers.Keys.ToArray())
@@ -170,7 +179,7 @@ namespace Uoquitoqui.Voice
                 var description = new RTCSessionDescription
                 {
                     type = ParseSdpType(data.description.type),
-                    sdp = data.description.sdp,
+                    sdp = SdpAudio.Apply(data.description.sdp, _dtx, _ptime),
                 };
                 Enqueue(link, () => ApplyDescription(peer, link, description));
             }

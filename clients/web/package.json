@@ -26,6 +26,7 @@
     "@uoquitoqui/protocol": "workspace:*"
   },
   "devDependencies": {
+    "@types/bun": "latest",
     "typescript": "^5"
   }
 }

@@ -36,6 +36,13 @@ namespace Uoquitoqui.Voice
     }
 
     [Serializable]
+    internal sealed class AudioDto
+    {
+        public bool dtx;
+        public int ptime;
+    }
+
+    [Serializable]
     internal sealed class DescriptionDto
     {
         public string type;
@@ -69,6 +76,7 @@ namespace Uoquitoqui.Voice
         public int resumeGraceMs;
         public IceServerDto[] iceServers;
         public string iceTransportPolicy;
+        public AudioDto audio;
         public MemberDto[] members;
         public MemberDto member;
         public string from;

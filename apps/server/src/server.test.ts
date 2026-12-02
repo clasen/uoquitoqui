@@ -10,6 +10,7 @@ function testConfig(port: number): Config {
     room: { maxMembers: 8 },
     session: { resumeGraceMs: 1_000 },
     ice: { servers: [] },
+    audio: { dtx: false, ptime: 20 },
   };
 }
 

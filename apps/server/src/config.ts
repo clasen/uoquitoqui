@@ -1,4 +1,4 @@
-import type { IceServer, IceTransportPolicy } from "@uoquitoqui/protocol";
+import type { AudioSettings, IceServer, IceTransportPolicy } from "@uoquitoqui/protocol";
 
 export type Config = {
   server: {
@@ -21,6 +21,8 @@ export type Config = {
      */
     transportPolicy?: IceTransportPolicy;
   };
+  /** Sent to members on every join. Both settings lower the packet rate, which is what TURN relaying costs. */
+  audio: AudioSettings;
 };
 
 export const config: Config = {
@@ -36,4 +38,5 @@ export const config: Config = {
     // Add TURN entries here ({ urls, username, credential }) for strict NATs.
     servers: [{ urls: ["stun:stun.l.google.com:19302"] }],
   },
+  audio: { dtx: false, ptime: 20 },
 };

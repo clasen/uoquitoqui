@@ -1,5 +1,6 @@
-import type { IceServer, IceTransportPolicy, JoinedMessage, SignalData } from "@uoquitoqui/protocol";
+import type { AudioSettings, IceServer, IceTransportPolicy, JoinedMessage, SignalData } from "@uoquitoqui/protocol";
 import { config } from "./config";
+import { applyAudioSettings } from "./sdp";
 
 export type PeerStatus = "connecting" | "connected" | "reconnecting";
 
@@ -47,6 +48,8 @@ export class Mesh {
   private epoch: string | null = null;
   private iceServers: IceServer[] = [];
   private iceTransportPolicy: IceTransportPolicy = "all";
+  /** Set by the first `joined`, which arrives before any peer exists. */
+  private audio!: AudioSettings;
 
   constructor(private readonly options: MeshOptions) {
     this.track = options.track;
@@ -60,6 +63,7 @@ export class Mesh {
     this.selfId = message.peerId;
     this.iceServers = message.iceServers;
     this.iceTransportPolicy = message.iceTransportPolicy;
+    this.audio = message.audio;
     const present = new Set(message.members.map((member) => member.peerId));
 
     for (const id of [...this.peers.keys()]) {
@@ -136,7 +140,8 @@ export class Mesh {
 
     try {
       if ("description" in data) {
-        const description = data.description as RTCSessionDescriptionInit;
+        const description: RTCSessionDescriptionInit = { ...data.description };
+        if (description.sdp) description.sdp = applyAudioSettings(description.sdp, this.audio);
         const readyForOffer =
           !peer.makingOffer && (pc.signalingState === "stable" || peer.settingRemoteAnswer);
         const collision = description.type === "offer" && !readyForOffer;

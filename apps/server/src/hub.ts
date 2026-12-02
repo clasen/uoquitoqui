@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
+  AUDIO_PTIMES,
   limits,
   type ClientMessage,
   type ErrorCode,
@@ -69,7 +70,13 @@ export class Hub {
   private readonly sessions = new Map<string, Session>();
   private readonly byConnection = new Map<Connection, Session>();
 
-  constructor(private readonly config: Pick<Config, "room" | "session" | "ice">) {}
+  constructor(private readonly config: Pick<Config, "room" | "session" | "ice" | "audio">) {
+    const { dtx, ptime } = config.audio;
+    if (typeof dtx !== "boolean") throw new Error(`config: audio.dtx must be a boolean, got ${String(dtx)}`);
+    if (!AUDIO_PTIMES.includes(ptime)) {
+      throw new Error(`config: audio.ptime must be one of ${AUDIO_PTIMES.join(", ")}, got ${String(ptime)}`);
+    }
+  }
 
   receive(connection: Connection, raw: string): void {
     const message = parseClientMessage(raw);
@@ -178,6 +185,7 @@ export class Hub {
       resumeGraceMs: this.config.session.resumeGraceMs,
       iceServers: this.config.ice.servers,
       iceTransportPolicy: this.config.ice.transportPolicy ?? "all",
+      audio: this.config.audio,
       members,
     });
   }

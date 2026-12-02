@@ -1,15 +1,17 @@
 import { afterEach, expect, test } from "bun:test";
 import type { ClientMessage, ServerMessage } from "@uoquitoqui/protocol";
+import type { Config } from "./config";
 import { Hub, type Connection } from "./hub";
 
 const GRACE_MS = 40;
 const hubs: Hub[] = [];
 
-function createHub(maxMembers = 8) {
+function createHub(maxMembers = 8, audio: Config["audio"] = { dtx: false, ptime: 20 }) {
   const hub = new Hub({
     room: { maxMembers },
     session: { resumeGraceMs: GRACE_MS },
     ice: { servers: [] },
+    audio,
   });
   hubs.push(hub);
   return hub;
@@ -138,4 +140,20 @@ test("malformed messages are rejected", () => {
   hub.receive(connection, JSON.stringify({ type: "join", room: "has spaces", nickname: "a", token: "x".repeat(20) }));
 
   expect(connection.count("error")).toBe(2);
+});
+
+test("audio settings changed while running reach the members that join afterwards", () => {
+  const audio: Config["audio"] = { dtx: false, ptime: 20 };
+  const hub = createHub(8, audio);
+
+  expect(join(hub, "sala", "ana").last("joined").audio).toEqual({ dtx: false, ptime: 20 });
+
+  audio.dtx = true;
+  audio.ptime = 40;
+
+  expect(join(hub, "sala", "beto").last("joined").audio).toEqual({ dtx: true, ptime: 40 });
+});
+
+test("a packet time that Opus cannot send is rejected at startup", () => {
+  expect(() => createHub(8, { dtx: false, ptime: 30 as never })).toThrow("audio.ptime");
 });

@@ -51,7 +51,7 @@ The package exports:
 | `createServer(config)` | Starts an HTTP listener on `config.server.port`. Resolves to `{ port, stop() }`. |
 | `createSite(config)` | Returns the site factory, to mount in [roster-server](#as-a-roster-server-site) or in your own `node:http` server. |
 | `config` | The default [configuration](#configuration). Copy it and change the values that you need. |
-| `SIGNALING_PATH`, `limits` and the message types | The [protocol](#protocol) constants and TypeScript types, for writing your own client. |
+| `SIGNALING_PATH`, `limits`, `AUDIO_PTIMES` and the message types | The [protocol](#protocol) constants and TypeScript types, for writing your own client. |
 
 ## Run it from the repository
 
@@ -127,6 +127,8 @@ In the repository, edit the file and restart the server.
 | `session.resumeGraceMs` | `30000` | How long a member keeps its place after its socket drops. |
 | `ice.servers` | One public STUN server | STUN and TURN servers that clients use. |
 | `ice.transportPolicy` | `"all"` | Optional. `"all"` lets members connect directly and use TURN only when needed. `"relay"` sends all audio through the TURN servers. See [Force TURN](#force-turn). |
+| `audio.dtx` | `false` | `true` makes members send almost no packets while they are silent. See [Send fewer packets](#send-fewer-packets). |
+| `audio.ptime` | `20` | Milliseconds of audio per packet: `10`, `20`, `40` or `60`. See [Send fewer packets](#send-fewer-packets). |
 
 ### Add a TURN server
 
@@ -212,6 +214,24 @@ rejects the credential.
 
 With `"relay"`, members also do not learn each other's IP addresses. All audio then uses the
 bandwidth of your TURN server.
+
+### Send fewer packets
+
+A TURN server works once per packet that it relays, so the packet rate limits how many calls
+it can carry. By default each member sends 50 packets per second to every other member. Two
+settings lower that rate:
+
+```ts
+audio: { dtx: true, ptime: 40 },
+```
+
+- `dtx` turns on Opus discontinuous transmission. A silent member sends about 5 packets per
+  second.
+- `ptime` sets how much audio each packet carries. `40` halves the packet rate and adds 20 ms
+  of delay. A lost packet then loses twice as much audio.
+
+The server sends these settings in the `joined` message. Clients apply them when they
+negotiate a connection, so a change reaches the connections made after it.
 
 ## Deploy
 
@@ -354,7 +374,7 @@ Rules for `join`:
 
 | `type` | Fields | Meaning |
 | --- | --- | --- |
-| `joined` | `peerId`, `epoch`, `resumed`, `resumeGraceMs`, `iceServers`, `iceTransportPolicy`, `members` | Your `join` succeeded. `members` lists every other member. |
+| `joined` | `peerId`, `epoch`, `resumed`, `resumeGraceMs`, `iceServers`, `iceTransportPolicy`, `audio`, `members` | Your `join` succeeded. `members` lists every other member. `audio` is `{ dtx, ptime }`: see [audio settings](#audio-settings). |
 | `member.joined` | `member` | A new member entered the room. |
 | `member.updated` | `member` | A member changed nickname, lost its socket or got it back. |
 | `member.left` | `peerId` | A member left, or its grace period ended. |
@@ -396,6 +416,23 @@ rules:
 
 The server does not read `description` or `candidate`. It only checks the shape of `data`
 and forwards it.
+
+### Audio settings
+
+`audio` in `joined` tells the client how to encode the audio that it sends:
+
+```json
+{ "dtx": false, "ptime": 20 }
+```
+
+A client applies it to every description that it receives from another member, before it
+passes the description to `setRemoteDescription`:
+
+- `dtx` is `true`: add `usedtx=1` to the `a=fmtp` line of Opus.
+- `ptime` is not `20`: add `a=ptime:<ptime>` to the audio section, or replace the line that
+  is there.
+
+With `{ "dtx": false, "ptime": 20 }` the client leaves the description as it is.
 
 ### Error codes
 
