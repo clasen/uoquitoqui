@@ -55,7 +55,8 @@ namespace Uoquitoqui.Voice
 
         public static bool IsValidRoom(string room) => room != null && RoomPattern.IsMatch(room);
 
-        public string[] InputDevices => Microphone.devices;
+        /// <summary>Selectable microphones. Empty on phones, where the system chooses.</summary>
+        public string[] InputDevices => MicrophoneInput.Devices;
 
         /// <summary>Selected microphone, or null for the system default. Persisted across runs.</summary>
         public string InputDevice
@@ -170,7 +171,7 @@ namespace Uoquitoqui.Voice
                 Fail("Microphone permission was denied");
                 yield break;
             }
-            if (Microphone.devices.Length == 0)
+            if (!MicrophoneInput.Available)
             {
                 Fail("No microphone found");
                 yield break;
@@ -185,7 +186,7 @@ namespace Uoquitoqui.Voice
             };
             var device = InputDevice;
             // A stored device that is no longer plugged in falls back to the system default.
-            _microphone.Open(Array.IndexOf(Microphone.devices, device) >= 0 ? device : MicrophoneInput.SystemDefault);
+            _microphone.Open(Array.IndexOf(MicrophoneInput.Devices, device) >= 0 ? device : MicrophoneInput.SystemDefault);
             AudioRoute.Apply(Speakerphone);
 
             _signaling = new SignalingClient(settings, room, Nickname, Guid.NewGuid().ToString("N"));
@@ -258,7 +259,7 @@ namespace Uoquitoqui.Voice
             if (Time.unscaledTime >= _nextVolumeSync)
             {
                 _nextVolumeSync = Time.unscaledTime + settings.volumeSyncInterval;
-                AudioRoute.SyncVolume();
+                AudioRoute.Sync();
             }
 
             // Moving between Wi-Fi and mobile data leaves the socket on a dead route.

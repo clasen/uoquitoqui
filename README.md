@@ -96,7 +96,7 @@ Because every member sends audio to every other member, rooms are meant for up t
 - The server keeps its state in memory in one process. Run one instance.
 - Two members who are both behind strict NATs need a TURN server. See
   [Add a TURN server](apps/server/README.md#add-a-turn-server).
-- The Unity package has no echo cancellation yet.
+- The Unity package cancels echo on iOS and Android only, not in desktop players.
 
 ## License
 

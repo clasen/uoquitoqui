@@ -184,6 +184,8 @@ private void Start()
 }
 ```
 
+A connected wired or Bluetooth headset takes precedence over the loudspeaker.
+
 `OutputSelectable` is `false` in the Editor and in desktop players, where `Speakerphone`
 has no effect and audio plays on the system default output.
 
@@ -201,6 +203,9 @@ voice.InputDevice = null;                  // Use the system default.
 
 The change applies during a call, without reconnecting.
 
+On iOS and Android `InputDevices` is empty: the system uses the built-in microphone, or the
+one of a connected headset.
+
 ### Handle a failed join
 
 `Failed` fires when a join cannot succeed. The component has already left the room when
@@ -209,7 +214,7 @@ your handler runs. The possible reasons are:
 | Reason | Cause |
 | --- | --- |
 | `Microphone permission was denied` | The player refused microphone access. |
-| `No microphone found` | The device has no microphone. |
+| `No microphone found` | A desktop device has no microphone. |
 | `The room is full` | The room already has the server's maximum number of members. |
 
 ```csharp
@@ -235,7 +240,7 @@ All members belong to the `VoiceRoom` component.
 | `Muted` | `bool` | When `true`, your microphone is not sent. |
 | `Speakerphone` | `bool` | Phones only. Loudspeaker when `true`, earpiece or headset when `false`. Default `true`. |
 | `OutputSelectable` | `bool` | `true` on iOS and Android, where `Speakerphone` has an effect. |
-| `InputDevices` | `string[]` | Names of the available microphones. |
+| `InputDevices` | `string[]` | Names of the selectable microphones. Empty on iOS and Android. |
 | `InputDevice` | `string` | Selected microphone. `null` is the system default. |
 | `Nickname` | `string` | Name shown to the other members. Default `guest-` plus four random characters. |
 | `LocalLevel` | `float` | Your microphone level, from 0 to 1. It is 0 while muted. |
@@ -268,7 +273,7 @@ The settings appear in the Inspector of the `VoiceRoom` component. Times are in 
 | Microphone Sample Rate | `48000` | Capture rate in Hz. |
 | Microphone Stall Timeout | `1` | A microphone that delivers too few samples during this time is reopened. |
 | Speaking Threshold | `0.02` | Audio level (0 to 1) above which a member counts as speaking. |
-| Volume Sync Interval | `0.25` | Android only. How often the media volume is matched to the call volume. |
+| Volume Sync Interval | `0.25` | Android only. How often the media volume is matched to the call volume and a headset change is picked up. |
 
 STUN and TURN servers are configured on the server, which sends them to the client.
 
@@ -288,10 +293,14 @@ The player stays in the room until you call `Leave` or the component is destroye
 ## Limits
 
 - Rooms are peer-to-peer meshes meant for up to 8 people.
-- There is no echo cancellation yet. On the loudspeaker, the microphone picks up the other
-  members' voices and they hear themselves. Use the earpiece or a headset to avoid this.
+- Echo cancellation exists on iOS and Android only, where the microphone is captured through
+  the system's voice call path. How well it works on the loudspeaker depends on the device.
+  The Editor and desktop players have none: use a headset there.
 - Desktop players always use the system default output device.
-- On Android, while the earpiece is selected, the media volume follows the call volume so
-  that the hardware volume keys work. The previous media volume is restored on `Leave`.
+- On Android, the phone stays in its voice call audio mode during a call. The media volume
+  follows the call volume so that the hardware volume keys work, and the previous media
+  volume is restored on `Leave`.
+- On iOS, the audio session stays in voice chat mode during a call, so other game audio can
+  sound quieter.
 - Two players who are both behind strict NATs need a TURN server configured on the
   signaling server.

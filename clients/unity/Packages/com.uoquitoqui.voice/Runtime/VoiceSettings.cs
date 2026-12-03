@@ -28,7 +28,7 @@ namespace Uoquitoqui.Voice
         [Tooltip("A microphone that delivers no samples for this long is reopened.")]
         public float microphoneStallTimeout = 1f;
         public float speakingThreshold = 0.02f;
-        [Tooltip("Android: how often the media volume is matched to the call volume.")]
+        [Tooltip("Android: how often the media volume is matched to the call volume and a headset change is picked up.")]
         public float volumeSyncInterval = 0.25f;
     }
 }
