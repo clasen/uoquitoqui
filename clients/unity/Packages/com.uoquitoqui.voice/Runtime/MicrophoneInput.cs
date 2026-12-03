@@ -22,6 +22,9 @@ namespace Uoquitoqui.Voice
         private double _windowStartedAt;
         private int _windowFrames;
         private double _retryAt;
+        private EchoCanceller _echoCanceller;
+        private AudioListener _listener;
+        private EchoReferenceTap _tap;
 
         public MicrophoneInput(int sampleRate, float stallTimeout)
         {
@@ -30,8 +33,9 @@ namespace Uoquitoqui.Voice
         }
 
         /// <summary>
-        /// Phones capture through the system's voice path, the only one with echo cancellation.
-        /// There the system chooses the microphone, so no device is selectable.
+        /// Phones capture through the system's voice path and then through <see cref="EchoCanceller"/>,
+        /// since many phones cancel too little on their own. There the system chooses the
+        /// microphone, so no device is selectable.
         /// </summary>
         private static bool UsesSystemVoiceCapture =>
             Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer;
@@ -52,6 +56,7 @@ namespace Uoquitoqui.Voice
             Device = device;
             _windowStartedAt = Time.realtimeSinceStartupAsDouble;
             _windowFrames = 0;
+            _echoCanceller?.Reset();
         }
 
         /// <summary>Call once per frame: forwards whatever the microphone captured since the last call.</summary>
@@ -72,8 +77,13 @@ namespace Uoquitoqui.Voice
             }
 
             var captured = _source.Read();
-            if (captured.IsEmpty) return;
             _windowFrames += captured.Length / _source.Channels;
+            if (UsesSystemVoiceCapture)
+            {
+                FollowAudioOutput();
+                captured = _echoCanceller.Process(captured);
+            }
+            if (captured.IsEmpty) return;
             Track.SetData(captured, _source.Channels, _source.SampleRate);
 
             var sum = 0f;
@@ -117,6 +127,31 @@ namespace Uoquitoqui.Voice
         {
             _source.Close();
             Track.Dispose();
+            if (_tap != null) UnityEngine.Object.Destroy(_tap);
+            _echoCanceller?.Dispose();
+        }
+
+        /// <summary>
+        /// Keeps the echo canceller listening to what Unity plays: the output sample rate changes
+        /// with the audio device, and the AudioListener changes with the scene.
+        /// </summary>
+        private void FollowAudioOutput()
+        {
+            var outputSampleRate = AudioSettings.outputSampleRate;
+            if (_echoCanceller == null || _echoCanceller.RenderSampleRate != outputSampleRate)
+            {
+                var replaced = _echoCanceller;
+                _echoCanceller = new EchoCanceller(_source.SampleRate, outputSampleRate);
+                if (_tap != null) _tap.Target = _echoCanceller;
+                replaced?.Dispose();
+            }
+
+            if (_listener != null && _listener.isActiveAndEnabled) return;
+            if (_tap != null) UnityEngine.Object.Destroy(_tap);
+            _listener = UnityEngine.Object.FindAnyObjectByType<AudioListener>();
+            if (_listener == null) return;
+            _tap = _listener.gameObject.AddComponent<EchoReferenceTap>();
+            _tap.Target = _echoCanceller;
         }
 
         private static IMicrophoneSource CreateSource(int sampleRate)

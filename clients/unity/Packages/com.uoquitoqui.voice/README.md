@@ -290,12 +290,22 @@ The player stays in the room until you call `Leave` or the component is destroye
 | The microphone in use is unplugged or stalls | Reopens it, or switches to the system default microphone. |
 | The app returns to the foreground | Applies the selected audio output again. |
 
+## Echo cancellation plugin
+
+`Runtime/Plugins` carries `uoquitoqui_aec`, a prebuilt native library for Android (arm64-v8a
+and armeabi-v7a), iOS and the macOS Editor. It is the audio processing module of WebRTC
+behind a small C interface. To rebuild it, install meson and ninja, set `ANDROID_NDK_HOME`
+and run `Native~/build.sh` on a Mac with Xcode. Licenses are in `Third Party Notices.md`.
+
 ## Limits
 
 - Rooms are peer-to-peer meshes meant for up to 8 people.
-- Echo cancellation exists on iOS and Android only, where the microphone is captured through
-  the system's voice call path. How well it works on the loudspeaker depends on the device.
-  The Editor and desktop players have none: use a headset there.
+- Echo cancellation exists on iOS and Android only. The microphone goes through the system's
+  voice call path and then through the software echo canceller of WebRTC, the one browsers
+  use, which takes everything Unity plays as its reference. The Editor and desktop players
+  have none: use a headset there.
+- The echo canceller listens to the scene's active `AudioListener`. Sound that does not go
+  through Unity's audio, such as a native video player, is not cancelled.
 - Desktop players always use the system default output device.
 - On Android, the phone stays in its voice call audio mode during a call. The media volume
   follows the call volume so that the hardware volume keys work, and the previous media
