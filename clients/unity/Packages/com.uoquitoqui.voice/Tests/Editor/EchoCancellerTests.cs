@@ -12,6 +12,8 @@ namespace Uoquitoqui.Voice.Tests
         /// <summary>The device plays and records in blocks of different sizes.</summary>
         private const int RenderBlock = 1024;
         private const int CaptureBlock = 800;
+        private const float MinGainDb = 10;
+        private const float MaxGainDb = 30;
 
         [SetUp]
         public void RequireNativeLibrary()
@@ -42,10 +44,21 @@ namespace Uoquitoqui.Voice.Tests
         }
 
         [Test]
+        public void AutomaticGainNeverGoesBelowItsMinimum()
+        {
+            var silence = new float[SampleRate * Seconds];
+            var voice = Noise(0.01f, seed: 4);
+
+            var raised = Run(silence, voice, automaticGain: true);
+
+            Assert.Greater(Level(raised, fromSecond: 4), Level(voice, fromSecond: 4) * DecibelsToRatio(MinGainDb - 1));
+        }
+
+        [Test]
         public void KeepsWorkingWhenNothingFeedsTheReference()
         {
             var voice = Noise(0.1f, seed: 3);
-            using (var canceller = new EchoCanceller(SampleRate, SampleRate, automaticGain: false))
+            using (var canceller = new EchoCanceller(SampleRate, SampleRate, false, MinGainDb, MaxGainDb))
             {
                 var produced = 0;
                 for (var at = 0; at + CaptureBlock <= voice.Length; at += CaptureBlock)
@@ -63,7 +76,7 @@ namespace Uoquitoqui.Voice.Tests
             var cleaned = new float[recorded.Length];
             var cleanedCount = 0;
             var block = new float[RenderBlock * Channels];
-            using (var canceller = new EchoCanceller(SampleRate, SampleRate, automaticGain))
+            using (var canceller = new EchoCanceller(SampleRate, SampleRate, automaticGain, MinGainDb, MaxGainDb))
             {
                 var rendered = 0;
                 for (var at = 0; at + CaptureBlock <= recorded.Length; at += CaptureBlock)
@@ -94,6 +107,8 @@ namespace Uoquitoqui.Voice.Tests
             for (var i = 0; i < samples.Length; i++) samples[i] = amplitude * (float)(random.NextDouble() * 2 - 1);
             return samples;
         }
+
+        private static float DecibelsToRatio(float decibels) => Mathf.Pow(10, decibels / 20);
 
         private static float[] Delayed(float[] source, float seconds, float gain)
         {

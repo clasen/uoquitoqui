@@ -273,6 +273,8 @@ The settings appear in the Inspector of the `VoiceRoom` component. Times are in 
 | Microphone Sample Rate | `48000` | Capture rate in Hz. |
 | Microphone Stall Timeout | `1` | A microphone that delivers too few samples during this time is reopened. |
 | Microphone Automatic Gain | on | iOS and Android only. Brings a quiet or distant voice up to a common level, as browsers do. |
+| Microphone Min Gain | `10` | Automatic gain, in dB, applied even to a voice that is already loud. |
+| Microphone Max Gain | `30` | Most automatic gain, in dB, a quiet voice can get. |
 | Speaking Threshold | `0.02` | Audio level (0 to 1) above which a member counts as speaking. |
 | Volume Sync Interval | `0.25` | Android only. How often the media volume is matched to the call volume and a headset change is picked up. |
 

@@ -18,8 +18,7 @@ namespace Uoquitoqui.Voice
         public float Level { get; private set; }
 
         private readonly IMicrophoneSource _source;
-        private readonly float _stallTimeout;
-        private readonly bool _automaticGain;
+        private readonly VoiceSettings _settings;
         private double _windowStartedAt;
         private int _windowFrames;
         private double _retryAt;
@@ -27,11 +26,10 @@ namespace Uoquitoqui.Voice
         private AudioListener _listener;
         private EchoReferenceTap _tap;
 
-        public MicrophoneInput(int sampleRate, float stallTimeout, bool automaticGain)
+        public MicrophoneInput(VoiceSettings settings)
         {
-            _source = CreateSource(sampleRate);
-            _stallTimeout = stallTimeout;
-            _automaticGain = automaticGain;
+            _settings = settings;
+            _source = CreateSource(settings.microphoneSampleRate);
         }
 
         /// <summary>
@@ -101,7 +99,7 @@ namespace Uoquitoqui.Voice
         private bool IsStarved()
         {
             var elapsed = Time.realtimeSinceStartupAsDouble - _windowStartedAt;
-            if (elapsed < _stallTimeout) return false;
+            if (elapsed < _settings.microphoneStallTimeout) return false;
             var starved = _windowFrames < elapsed * _source.SampleRate / 4;
             _windowStartedAt = Time.realtimeSinceStartupAsDouble;
             _windowFrames = 0;
@@ -121,7 +119,7 @@ namespace Uoquitoqui.Voice
             catch (InvalidOperationException error)
             {
                 Debug.LogWarning($"Microphone is unavailable, retrying: {error.Message}");
-                _retryAt = Time.realtimeSinceStartupAsDouble + _stallTimeout;
+                _retryAt = Time.realtimeSinceStartupAsDouble + _settings.microphoneStallTimeout;
             }
         }
 
@@ -143,7 +141,9 @@ namespace Uoquitoqui.Voice
             if (_echoCanceller == null || _echoCanceller.RenderSampleRate != outputSampleRate)
             {
                 var replaced = _echoCanceller;
-                _echoCanceller = new EchoCanceller(_source.SampleRate, outputSampleRate, _automaticGain);
+                _echoCanceller = new EchoCanceller(
+                    _source.SampleRate, outputSampleRate,
+                    _settings.microphoneAutomaticGain, _settings.microphoneMinGain, _settings.microphoneMaxGain);
                 if (_tap != null) _tap.Target = _echoCanceller;
                 replaced?.Dispose();
             }

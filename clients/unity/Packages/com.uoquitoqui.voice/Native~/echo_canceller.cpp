@@ -14,7 +14,8 @@ struct EchoCanceller
 };
 }
 
-UOQUITOQUI_EXPORT void* UoquitoquiEchoCancellerCreate(int captureSampleRate, int renderSampleRate, bool automaticGain)
+UOQUITOQUI_EXPORT void* UoquitoquiEchoCancellerCreate(
+    int captureSampleRate, int renderSampleRate, bool automaticGain, float minGainDb, float maxGainDb)
 {
     rtc::scoped_refptr<webrtc::AudioProcessing> processing = webrtc::AudioProcessingBuilder().Create();
     if (processing == nullptr) return nullptr;
@@ -23,9 +24,16 @@ UOQUITOQUI_EXPORT void* UoquitoquiEchoCancellerCreate(int captureSampleRate, int
     config.echo_canceller.enabled = true;
     config.echo_canceller.mobile_mode = false;
     config.high_pass_filter.enabled = true;
-    // Brings a quiet or distant voice up to a common level, as browsers do.
-    config.gain_controller2.enabled = automaticGain;
-    config.gain_controller2.adaptive_digital.enabled = automaticGain;
+    // Brings a quiet or distant voice up to a common level, as browsers do. The adaptive gain
+    // starts at zero, so the minimum is a fixed gain applied after it; the adaptive target is
+    // lowered by the same amount to keep the final level where it was, under the limiter.
+    webrtc::AudioProcessing::Config::GainController2& gain = config.gain_controller2;
+    gain.enabled = automaticGain;
+    gain.adaptive_digital.enabled = automaticGain;
+    gain.fixed_digital.gain_db = minGainDb;
+    gain.adaptive_digital.headroom_db += minGainDb;
+    gain.adaptive_digital.max_gain_db = maxGainDb - minGainDb;
+    gain.adaptive_digital.initial_gain_db = 0.0f;
     processing->ApplyConfig(config);
 
     return new EchoCanceller{processing, webrtc::StreamConfig(captureSampleRate, 1), webrtc::StreamConfig(renderSampleRate, 1)};

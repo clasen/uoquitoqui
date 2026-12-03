@@ -55,7 +55,9 @@ namespace Uoquitoqui.Voice
         private int _pendingCount;
         private float[] _output;
 
-        public EchoCanceller(int captureSampleRate, int renderSampleRate, bool automaticGain)
+        /// <param name="minGainDb">Gain applied to the microphone even when the voice is already loud.</param>
+        /// <param name="maxGainDb">Most gain a quiet voice can get.</param>
+        public EchoCanceller(int captureSampleRate, int renderSampleRate, bool automaticGain, float minGainDb, float maxGainDb)
         {
             RenderSampleRate = renderSampleRate;
             _captureFrame = captureSampleRate / FramesPerSecond;
@@ -67,7 +69,8 @@ namespace Uoquitoqui.Voice
             _pending = new float[captureSampleRate];
             _output = new float[captureSampleRate];
 
-            _handle = UoquitoquiEchoCancellerCreate(captureSampleRate, renderSampleRate, automaticGain);
+            if (maxGainDb < minGainDb) throw new ArgumentException("The maximum gain is below the minimum gain");
+            _handle = UoquitoquiEchoCancellerCreate(captureSampleRate, renderSampleRate, automaticGain, minGainDb, maxGainDb);
             if (_handle == IntPtr.Zero) throw new InvalidOperationException("Could not create the echo canceller");
         }
 
@@ -153,7 +156,7 @@ namespace Uoquitoqui.Voice
 
         [DllImport(Library)]
         private static extern IntPtr UoquitoquiEchoCancellerCreate(
-            int captureSampleRate, int renderSampleRate, [MarshalAs(UnmanagedType.U1)] bool automaticGain);
+            int captureSampleRate, int renderSampleRate, [MarshalAs(UnmanagedType.U1)] bool automaticGain, float minGainDb, float maxGainDb);
 
         [DllImport(Library)]
         private static extern void UoquitoquiEchoCancellerDestroy(IntPtr handle);

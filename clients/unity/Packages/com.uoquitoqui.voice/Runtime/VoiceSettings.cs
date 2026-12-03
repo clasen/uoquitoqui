@@ -29,6 +29,10 @@ namespace Uoquitoqui.Voice
         public float microphoneStallTimeout = 1f;
         [Tooltip("iOS and Android: bring a quiet or distant voice up to a common level, as browsers do.")]
         public bool microphoneAutomaticGain = true;
+        [Tooltip("Automatic gain, in dB, applied even to a voice that is already loud.")]
+        public float microphoneMinGain = 10f;
+        [Tooltip("Most automatic gain, in dB, a quiet voice can get.")]
+        public float microphoneMaxGain = 30f;
         public float speakingThreshold = 0.02f;
         [Tooltip("Android: how often the media volume is matched to the call volume and a headset change is picked up.")]
         public float volumeSyncInterval = 0.25f;
