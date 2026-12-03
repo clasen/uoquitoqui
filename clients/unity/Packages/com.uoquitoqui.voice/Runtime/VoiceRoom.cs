@@ -180,7 +180,8 @@ namespace Uoquitoqui.Voice
             // Android resets its audio streams when the route changes, so set it before recording
             // starts; iOS only honors it once the microphone is open, so it is applied again below.
             AudioRoute.Apply(Speakerphone);
-            _microphone = new MicrophoneInput(settings.microphoneSampleRate, settings.microphoneStallTimeout)
+            _microphone = new MicrophoneInput(
+                settings.microphoneSampleRate, settings.microphoneStallTimeout, settings.microphoneAutomaticGain)
             {
                 Muted = _muted,
             };

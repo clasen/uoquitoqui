@@ -1,4 +1,4 @@
-// C interface over the echo canceller (AEC3) of the WebRTC audio processing module.
+// C interface over the WebRTC audio processing module: echo canceller (AEC3) and automatic gain.
 // Both streams are mono and arrive in frames of exactly 10 ms.
 #include <modules/audio_processing/include/audio_processing.h>
 
@@ -14,7 +14,7 @@ struct EchoCanceller
 };
 }
 
-UOQUITOQUI_EXPORT void* UoquitoquiEchoCancellerCreate(int captureSampleRate, int renderSampleRate)
+UOQUITOQUI_EXPORT void* UoquitoquiEchoCancellerCreate(int captureSampleRate, int renderSampleRate, bool automaticGain)
 {
     rtc::scoped_refptr<webrtc::AudioProcessing> processing = webrtc::AudioProcessingBuilder().Create();
     if (processing == nullptr) return nullptr;
@@ -23,6 +23,9 @@ UOQUITOQUI_EXPORT void* UoquitoquiEchoCancellerCreate(int captureSampleRate, int
     config.echo_canceller.enabled = true;
     config.echo_canceller.mobile_mode = false;
     config.high_pass_filter.enabled = true;
+    // Brings a quiet or distant voice up to a common level, as browsers do.
+    config.gain_controller2.enabled = automaticGain;
+    config.gain_controller2.adaptive_digital.enabled = automaticGain;
     processing->ApplyConfig(config);
 
     return new EchoCanceller{processing, webrtc::StreamConfig(captureSampleRate, 1), webrtc::StreamConfig(renderSampleRate, 1)};

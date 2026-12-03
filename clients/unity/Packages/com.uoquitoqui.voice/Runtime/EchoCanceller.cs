@@ -6,7 +6,8 @@ namespace Uoquitoqui.Voice
 {
     /// <summary>
     /// Removes from the microphone the echo of what the device plays, with the software echo
-    /// canceller of WebRTC (the one browsers use). It needs the played audio as reference:
+    /// canceller of WebRTC (the one browsers use), and optionally evens out the voice level
+    /// with its automatic gain. It needs the played audio as reference:
     /// <see cref="WriteRender"/> receives it on the audio thread, <see cref="Process"/> cleans
     /// the microphone on the main thread.
     ///
@@ -54,7 +55,7 @@ namespace Uoquitoqui.Voice
         private int _pendingCount;
         private float[] _output;
 
-        public EchoCanceller(int captureSampleRate, int renderSampleRate)
+        public EchoCanceller(int captureSampleRate, int renderSampleRate, bool automaticGain)
         {
             RenderSampleRate = renderSampleRate;
             _captureFrame = captureSampleRate / FramesPerSecond;
@@ -66,7 +67,7 @@ namespace Uoquitoqui.Voice
             _pending = new float[captureSampleRate];
             _output = new float[captureSampleRate];
 
-            _handle = UoquitoquiEchoCancellerCreate(captureSampleRate, renderSampleRate);
+            _handle = UoquitoquiEchoCancellerCreate(captureSampleRate, renderSampleRate, automaticGain);
             if (_handle == IntPtr.Zero) throw new InvalidOperationException("Could not create the echo canceller");
         }
 
@@ -151,7 +152,8 @@ namespace Uoquitoqui.Voice
         }
 
         [DllImport(Library)]
-        private static extern IntPtr UoquitoquiEchoCancellerCreate(int captureSampleRate, int renderSampleRate);
+        private static extern IntPtr UoquitoquiEchoCancellerCreate(
+            int captureSampleRate, int renderSampleRate, [MarshalAs(UnmanagedType.U1)] bool automaticGain);
 
         [DllImport(Library)]
         private static extern void UoquitoquiEchoCancellerDestroy(IntPtr handle);

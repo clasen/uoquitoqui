@@ -272,6 +272,7 @@ The settings appear in the Inspector of the `VoiceRoom` component. Times are in 
 | Ice Retry Timeout | `10` | A peer that is not connected after this long gets a new connection. |
 | Microphone Sample Rate | `48000` | Capture rate in Hz. |
 | Microphone Stall Timeout | `1` | A microphone that delivers too few samples during this time is reopened. |
+| Microphone Automatic Gain | on | iOS and Android only. Brings a quiet or distant voice up to a common level, as browsers do. |
 | Speaking Threshold | `0.02` | Audio level (0 to 1) above which a member counts as speaking. |
 | Volume Sync Interval | `0.25` | Android only. How often the media volume is matched to the call volume and a headset change is picked up. |
 
@@ -294,7 +295,7 @@ The player stays in the room until you call `Leave` or the component is destroye
 
 `Runtime/Plugins` carries `uoquitoqui_aec`, a prebuilt native library for Android (arm64-v8a
 and armeabi-v7a), iOS and the macOS Editor. It is the audio processing module of WebRTC
-behind a small C interface. To rebuild it, install meson and ninja, set `ANDROID_NDK_HOME`
+(echo canceller and automatic gain) behind a small C interface. To rebuild it, install meson and ninja, set `ANDROID_NDK_HOME`
 and run `Native~/build.sh` on a Mac with Xcode. Licenses are in `Third Party Notices.md`.
 
 ## Limits
@@ -302,7 +303,8 @@ and run `Native~/build.sh` on a Mac with Xcode. Licenses are in `Third Party Not
 - Rooms are peer-to-peer meshes meant for up to 8 people.
 - Echo cancellation exists on iOS and Android only. The microphone goes through the system's
   voice call path and then through the software echo canceller of WebRTC, the one browsers
-  use, which takes everything Unity plays as its reference. The Editor and desktop players
+  use, which takes everything Unity plays as its reference. Automatic gain is also limited
+  to those platforms. The Editor and desktop players
   have none: use a headset there.
 - The echo canceller listens to the scene's active `AudioListener`. Sound that does not go
   through Unity's audio, such as a native video player, is not cancelled.

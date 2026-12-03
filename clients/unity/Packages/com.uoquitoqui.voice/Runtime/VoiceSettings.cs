@@ -27,6 +27,8 @@ namespace Uoquitoqui.Voice
         public int microphoneSampleRate = 48000;
         [Tooltip("A microphone that delivers no samples for this long is reopened.")]
         public float microphoneStallTimeout = 1f;
+        [Tooltip("iOS and Android: bring a quiet or distant voice up to a common level, as browsers do.")]
+        public bool microphoneAutomaticGain = true;
         public float speakingThreshold = 0.02f;
         [Tooltip("Android: how often the media volume is matched to the call volume and a headset change is picked up.")]
         public float volumeSyncInterval = 0.25f;

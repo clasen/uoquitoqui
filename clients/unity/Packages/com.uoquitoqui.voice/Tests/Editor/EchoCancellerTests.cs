@@ -25,7 +25,7 @@ namespace Uoquitoqui.Voice.Tests
             var played = Noise(0.3f, seed: 1);
             var echo = Delayed(played, seconds: 0.06f, gain: 0.5f);
 
-            var cleaned = Run(played, echo);
+            var cleaned = Run(played, echo, automaticGain: false);
 
             Assert.Less(Level(cleaned, fromSecond: 4), Level(echo, fromSecond: 4) / 10);
         }
@@ -36,7 +36,7 @@ namespace Uoquitoqui.Voice.Tests
             var silence = new float[SampleRate * Seconds];
             var voice = Noise(0.1f, seed: 2);
 
-            var cleaned = Run(silence, voice);
+            var cleaned = Run(silence, voice, automaticGain: false);
 
             Assert.That(Level(cleaned, fromSecond: 4), Is.EqualTo(Level(voice, fromSecond: 4)).Within(20).Percent);
         }
@@ -45,7 +45,7 @@ namespace Uoquitoqui.Voice.Tests
         public void KeepsWorkingWhenNothingFeedsTheReference()
         {
             var voice = Noise(0.1f, seed: 3);
-            using (var canceller = new EchoCanceller(SampleRate, SampleRate))
+            using (var canceller = new EchoCanceller(SampleRate, SampleRate, automaticGain: false))
             {
                 var produced = 0;
                 for (var at = 0; at + CaptureBlock <= voice.Length; at += CaptureBlock)
@@ -58,12 +58,12 @@ namespace Uoquitoqui.Voice.Tests
         }
 
         /// <summary>Plays and records in real-time order, like a device whose output runs ahead of its microphone.</summary>
-        private static float[] Run(float[] played, float[] recorded)
+        private static float[] Run(float[] played, float[] recorded, bool automaticGain)
         {
             var cleaned = new float[recorded.Length];
             var cleanedCount = 0;
             var block = new float[RenderBlock * Channels];
-            using (var canceller = new EchoCanceller(SampleRate, SampleRate))
+            using (var canceller = new EchoCanceller(SampleRate, SampleRate, automaticGain))
             {
                 var rendered = 0;
                 for (var at = 0; at + CaptureBlock <= recorded.Length; at += CaptureBlock)

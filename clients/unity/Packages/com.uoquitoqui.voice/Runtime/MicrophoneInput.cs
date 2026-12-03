@@ -19,6 +19,7 @@ namespace Uoquitoqui.Voice
 
         private readonly IMicrophoneSource _source;
         private readonly float _stallTimeout;
+        private readonly bool _automaticGain;
         private double _windowStartedAt;
         private int _windowFrames;
         private double _retryAt;
@@ -26,10 +27,11 @@ namespace Uoquitoqui.Voice
         private AudioListener _listener;
         private EchoReferenceTap _tap;
 
-        public MicrophoneInput(int sampleRate, float stallTimeout)
+        public MicrophoneInput(int sampleRate, float stallTimeout, bool automaticGain)
         {
             _source = CreateSource(sampleRate);
             _stallTimeout = stallTimeout;
+            _automaticGain = automaticGain;
         }
 
         /// <summary>
@@ -141,7 +143,7 @@ namespace Uoquitoqui.Voice
             if (_echoCanceller == null || _echoCanceller.RenderSampleRate != outputSampleRate)
             {
                 var replaced = _echoCanceller;
-                _echoCanceller = new EchoCanceller(_source.SampleRate, outputSampleRate);
+                _echoCanceller = new EchoCanceller(_source.SampleRate, outputSampleRate, _automaticGain);
                 if (_tap != null) _tap.Target = _echoCanceller;
                 replaced?.Dispose();
             }
