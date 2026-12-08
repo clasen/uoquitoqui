@@ -1,4 +1,0 @@
-_UoquitoquiEchoCancellerCreate
-_UoquitoquiEchoCancellerDestroy
-_UoquitoquiEchoCancellerRender
-_UoquitoquiEchoCancellerCapture

@@ -1,23 +1,46 @@
 #import <AVFoundation/AVFoundation.h>
+#import <LiveKitWebRTC/LiveKitWebRTC.h>
 
 // Routes voice output to the loudspeaker, or to the receiver / connected headset.
 // A connected wired or Bluetooth headset always takes precedence over both.
-// The voice chat mode is the one the echo cancellation of UoquitoquiVoiceCapture runs in.
+// The session is configured through WebRTC, which owns it during a call.
 extern "C" void UoquitoquiSetSpeakerphone(bool enabled)
 {
-    AVAudioSession* session = [AVAudioSession sharedInstance];
     AVAudioSessionCategoryOptions options = AVAudioSessionCategoryOptionAllowBluetooth;
     if (enabled) options |= AVAudioSessionCategoryOptionDefaultToSpeaker;
 
-    NSError* error = nil;
-    if (![session setCategory:AVAudioSessionCategoryPlayAndRecord mode:AVAudioSessionModeVoiceChat options:options error:&error])
+    RTC_OBJC_TYPE(RTCAudioSessionConfiguration)* configuration =
+        [RTC_OBJC_TYPE(RTCAudioSessionConfiguration) webRTCConfiguration];
+    configuration.category = AVAudioSessionCategoryPlayAndRecord;
+    configuration.mode = AVAudioSessionModeVoiceChat;
+    configuration.categoryOptions = options;
+    [RTC_OBJC_TYPE(RTCAudioSessionConfiguration) setWebRTCConfiguration:configuration];
+
+    RTC_OBJC_TYPE(RTCAudioSession)* session = [RTC_OBJC_TYPE(RTCAudioSession) sharedInstance];
+    [session lockForConfiguration];
+    @try
     {
-        NSLog(@"[uoquitoqui] setCategory failed: %@", error);
-        return;
+        NSError* error = nil;
+        if (![session setCategory:AVAudioSessionCategoryPlayAndRecord
+                             mode:AVAudioSessionModeVoiceChat
+                          options:options
+                            error:&error])
+        {
+            NSLog(@"[uoquitoqui] setCategory failed: %@", error);
+            return;
+        }
+        AVAudioSessionPortOverride port = enabled ? AVAudioSessionPortOverrideSpeaker : AVAudioSessionPortOverrideNone;
+        if (![session overrideOutputAudioPort:port error:&error])
+        {
+            NSLog(@"[uoquitoqui] overrideOutputAudioPort failed: %@", error);
+        }
     }
-    AVAudioSessionPortOverride port = enabled ? AVAudioSessionPortOverrideSpeaker : AVAudioSessionPortOverrideNone;
-    if (![session overrideOutputAudioPort:port error:&error])
+    @catch (NSException* exception)
     {
-        NSLog(@"[uoquitoqui] overrideOutputAudioPort failed: %@", error);
+        NSLog(@"[uoquitoqui] setSpeakerphone: %@", exception);
+    }
+    @finally
+    {
+        [session unlockForConfiguration];
     }
 }

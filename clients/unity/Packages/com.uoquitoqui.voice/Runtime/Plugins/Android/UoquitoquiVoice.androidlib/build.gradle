@@ -6,5 +6,11 @@ android {
     buildToolsVersion = getProperty('unity.buildToolsVersion')
     defaultConfig {
         minSdk getProperty('unity.minSdkVersion') as int
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+        }
     }
 }

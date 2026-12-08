@@ -1,2 +1,0 @@
-option('static_plugin', type : 'boolean', value : false,
-       description : 'Build a static archive instead of a shared library (iOS)')

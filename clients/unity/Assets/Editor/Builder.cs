@@ -1,7 +1,6 @@
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
-using UnityEngine.Rendering;
 
 /// <summary>Command-line builds of the demo scene: unity build --execute-method Builder.BuildAndroid.</summary>
 public static class Builder
@@ -10,9 +9,6 @@ public static class Builder
 
     public static void BuildAndroid()
     {
-        // Vulkan crashes at startup on some older devices; OpenGL ES 3 runs everywhere we target.
-        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
-        PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
         Build(BuildTarget.Android, "Builds/uoquitoqui.apk");
     }
 

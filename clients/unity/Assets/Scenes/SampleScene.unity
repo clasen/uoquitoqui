@@ -476,7 +476,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Uoquitoqui.Voice::Uoquitoqui.Voice.VoiceRoom
   settings:
-    serverUrl: wss://45-94-64-220.sslip.io/ws
+    serverUrl: wss://voice.blyts.com/ws
     reconnectBaseDelay: 0.5
     reconnectMaxDelay: 10
     pingInterval: 5

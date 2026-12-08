@@ -1,15 +1,16 @@
 # Uoquitoqui Voice
 
 Voice rooms for Unity over WebRTC. A player joins a room by name and stays connected until
-they leave. The package recovers from network changes, server restarts and unplugged
-microphones, with no code on your side.
+they leave. The package recovers from network changes and server restarts, with no code on
+your side.
 
 It connects to the [uoquitoqui server](../../../../apps/server/README.md) and is compatible
 with the [web client](../../../web/README.md): Unity players and browser users in
 the same room hear each other.
 
-Requires Unity 6000.0 or later. The target platforms are iOS and Android. The package also
-runs in the Editor and in desktop players.
+Requires Unity 6000.0 or later. Voice runs on iOS and Android. In the Editor and in desktop
+players the package compiles, and `Join` reports through `Failed` that voice is not
+available.
 
 ## Contents
 
@@ -20,11 +21,12 @@ runs in the Editor and in desktop players.
 - [API](#api)
 - [Settings](#settings)
 - [What recovers automatically](#what-recovers-automatically)
+- [WebRTC library](#webrtc-library)
 - [Limits](#limits)
 
 ## Install
 
-The package depends on `com.unity.webrtc` 3.0.0. Unity installs it automatically.
+The package has no dependencies. It carries the WebRTC library it uses on each platform.
 
 ### From a Git URL
 
@@ -66,10 +68,10 @@ The path is relative to the `Packages` folder of your project.
 ## Project setup
 
 - **iOS:** set **Player Settings > Other Settings > Microphone Usage Description**. The
-  build fails without it.
+  build fails without it. Build for devices: the WebRTC framework has no simulator slice.
 - **Android:** no setup. The package adds the `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS`
-  permissions and asks the player for microphone access on the first join.
-- **All platforms:** the scene needs an `AudioListener`, as in any scene that plays audio.
+  permissions and asks the player for microphone access on the first join. Any graphics
+  API works, Vulkan included.
 
 ## Quick start
 
@@ -186,40 +188,33 @@ private void Start()
 
 A connected wired or Bluetooth headset takes precedence over the loudspeaker.
 
-`OutputSelectable` is `false` in the Editor and in desktop players, where `Speakerphone`
-has no effect and audio plays on the system default output.
+`OutputSelectable` is `false` in the Editor and in desktop players.
 
-### Microphone selection
+### Microphone
 
-```csharp
-foreach (var device in voice.InputDevices)
-{
-    Debug.Log(device);
-}
+The system uses the built-in microphone, or the one of a connected headset. `InputDevices`
+is always empty and `InputDevice` is always `null`.
 
-voice.InputDevice = voice.InputDevices[0]; // Use a specific microphone.
-voice.InputDevice = null;                  // Use the system default.
-```
+### Handle a failure
 
-The change applies during a call, without reconnecting.
-
-On iOS and Android `InputDevices` is empty: the system uses the built-in microphone, or the
-one of a connected headset.
-
-### Handle a failed join
-
-`Failed` fires when a join cannot succeed. The component has already left the room when
-your handler runs. The possible reasons are:
+`Failed` fires when voice cannot start or cannot go on. The component has already left the
+room when your handler runs, and the game keeps running. Call `Join` again to retry. The
+possible reasons are:
 
 | Reason | Cause |
 | --- | --- |
+| `Voice is only available on Android and iOS` | `Join` was called in the Editor or in a desktop player. |
 | `Microphone permission was denied` | The player refused microphone access. |
-| `No microphone found` | A desktop device has no microphone. |
 | `The room is full` | The room already has the server's maximum number of members. |
+| A message that starts with `WebRTC could not start` | The WebRTC library could not load or open the audio devices. |
+| Any other message | The WebRTC library or the audio of the phone stopped working during the call, for example when another app takes the microphone. |
 
 ```csharp
 voice.Failed += reason => errorLabel.text = reason;
 ```
+
+No failure of the voice library closes the app: every call into it is contained and ends
+in `Failed`.
 
 A server that is unreachable does not fire `Failed`. The component keeps retrying and
 `Status` stays at `Connecting`.
@@ -240,17 +235,17 @@ All members belong to the `VoiceRoom` component.
 | `Muted` | `bool` | When `true`, your microphone is not sent. |
 | `Speakerphone` | `bool` | Phones only. Loudspeaker when `true`, earpiece or headset when `false`. Default `true`. |
 | `OutputSelectable` | `bool` | `true` on iOS and Android, where `Speakerphone` has an effect. |
-| `InputDevices` | `string[]` | Names of the selectable microphones. Empty on iOS and Android. |
-| `InputDevice` | `string` | Selected microphone. `null` is the system default. |
+| `InputDevices` | `string[]` | Always empty: the system chooses the microphone. |
+| `InputDevice` | `string` | Always `null`, the system default. |
 | `Nickname` | `string` | Name shown to the other members. Default `guest-` plus four random characters. |
 | `LocalLevel` | `float` | Your microphone level, from 0 to 1. It is 0 while muted. |
 | `IsLocalSpeaking` | `bool` | `true` while your level is above the speaking threshold. |
 | `IsSpeaking(peerId)` | `bool` | `true` while that member's level is above the speaking threshold. |
 | `IsValidRoom(room)` | static `bool` | `true` when `Join` accepts the name. |
 | `Changed` | event | The room, the member list or a connection status changed. |
-| `Failed` | event with a `string` reason | A join failed and will not be retried. |
+| `Failed` | event with a `string` reason | Voice could not start or stopped, and the room was left. |
 
-`Speakerphone`, `InputDevice` and `Nickname` are saved in `PlayerPrefs` and reused on the
+`Speakerphone` and `Nickname` are saved in `PlayerPrefs` and reused on the
 next run.
 
 `VoiceMember.Connected` is `false` while that member's connection to the server is down and
@@ -270,12 +265,8 @@ The settings appear in the Inspector of the `VoiceRoom` component. Times are in 
 | Pong Timeout | `12` | With no `pong` for this long, the client treats the socket as dead. |
 | Ice Disconnected Grace | `3` | How long a disconnected peer may recover alone before an ICE restart. |
 | Ice Retry Timeout | `10` | A peer that is not connected after this long gets a new connection. |
-| Microphone Sample Rate | `48000` | Capture rate in Hz. |
-| Microphone Stall Timeout | `1` | A microphone that delivers too few samples during this time is reopened. |
-| Microphone Automatic Gain | on | iOS and Android only. Brings a quiet or distant voice up to a common level, as browsers do. |
-| Microphone Min Gain | `10` | Automatic gain, in dB, applied even to a voice that is already loud. |
-| Microphone Max Gain | `30` | Most automatic gain, in dB, a quiet voice can get. |
 | Speaking Threshold | `0.02` | Audio level (0 to 1) above which a member counts as speaking. |
+| Level Poll Interval | `0.1` | How often the levels behind `LocalLevel` and `IsSpeaking` are read. |
 | Volume Sync Interval | `0.25` | Android only. How often the media volume is matched to the call volume and a headset change is picked up. |
 
 STUN and TURN servers are configured on the server, which sends them to the client.
@@ -290,27 +281,36 @@ The player stays in the room until you call `Leave` or the component is destroye
 | The connection to the server drops | Retries forever, with waits that grow up to Reconnect Max Delay. |
 | The server restarts | Joins the same room again. Audio between members continues during the restart. |
 | An audio connection fails | Tries an ICE restart, then replaces the connection after Ice Retry Timeout. |
-| The microphone in use is unplugged or stalls | Reopens it, or switches to the system default microphone. |
 | The app returns to the foreground | Applies the selected audio output again. |
 
-## Echo cancellation plugin
+## WebRTC library
 
-`Runtime/Plugins` carries `uoquitoqui_aec`, a prebuilt native library for Android (arm64-v8a
-and armeabi-v7a), iOS and the macOS Editor. It is the audio processing module of WebRTC
-(echo canceller and automatic gain) behind a small C interface. To rebuild it, install meson and ninja, set `ANDROID_NDK_HOME`
-and run `Native~/build.sh` on a Mac with Xcode. Licenses are in `Third Party Notices.md`.
+Voice uses the WebRTC library directly, audio only, through a small bridge on each platform.
+`Runtime/Plugins` carries prebuilt binaries from the
+[webrtc-sdk](https://github.com/webrtc-sdk) builds, version 150.7871.08:
+
+- **Android:** `livekit-webrtc-150.7871.08.aar`, the `io.github.webrtc-sdk:android-prefixed`
+  artifact from Maven Central, repacked with the `arm64-v8a` and `armeabi-v7a` libraries
+  only. Its classes are in the `livekit.org.webrtc` package, so they do not clash with
+  another WebRTC library in the same app.
+- **iOS:** `LiveKitWebRTC.framework`, the `ios-arm64` slice of the
+  [webrtc-xcframework](https://github.com/livekit/webrtc-xcframework) release.
+
+The library is loaded when the player first joins a room, not when the app starts, and it
+never touches the graphics of the game. Licenses are in `Third Party Notices.md`.
 
 ## Limits
 
 - Rooms are peer-to-peer meshes meant for up to 8 people.
-- Echo cancellation exists on iOS and Android only. The microphone goes through the system's
-  voice call path and then through the software echo canceller of WebRTC, the one browsers
-  use, which takes everything Unity plays as its reference. Automatic gain is also limited
-  to those platforms. The Editor and desktop players
-  have none: use a headset there.
-- The echo canceller listens to the scene's active `AudioListener`. Sound that does not go
-  through Unity's audio, such as a native video player, is not cancelled.
-- Desktop players always use the system default output device.
+- Voice runs on iOS and Android only.
+- WebRTC owns the microphone and the speaker during a call, and cancels echo, suppresses
+  noise and adjusts the microphone gain as browsers do. Its echo canceller removes the
+  voices of the other members. The sound of the game itself is left to the voice call path
+  of the phone.
+- `LocalLevel` and `IsLocalSpeaking` stay at 0 while no other member is in the room: the
+  microphone opens when the first audio connection starts.
+- When the microphone or the speaker stops working during a call, for example because
+  another app takes it, the room is left and `Failed` fires. Call `Join` again to return.
 - On Android, the phone stays in its voice call audio mode during a call. The media volume
   follows the call volume so that the hardware volume keys work, and the previous media
   volume is restored on `Leave`.

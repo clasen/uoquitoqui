@@ -1,11 +1,12 @@
 # Third Party Notices
 
-The echo canceller plugin (`uoquitoqui_aec`) is built from the following projects. Its
-sources and build script are in `Native~`.
+`Runtime/Plugins` carries prebuilt WebRTC binaries: `livekit-webrtc-150.7871.08.aar` for
+Android and `LiveKitWebRTC.framework` for iOS.
 
-## WebRTC audio processing
+## WebRTC
 
-https://gitlab.freedesktop.org/pulseaudio/webrtc-audio-processing (v2.1)
+https://webrtc.googlesource.com/src, built and published by https://github.com/webrtc-sdk
+(version 150.7871.08)
 
 ```
 Copyright (c) 2011, The WebRTC project authors. All rights reserved.
@@ -39,7 +40,6 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## Abseil
-
-https://github.com/abseil/abseil-cpp (20240722.0), licensed under the Apache License, Version 2.0:
-https://www.apache.org/licenses/LICENSE-2.0
+The WebRTC library includes other open source projects. Their notices are listed in
+https://webrtc.googlesource.com/src/+/refs/heads/main/LICENSE and in the `LICENSE` files of
+https://github.com/webrtc-sdk/webrtc.

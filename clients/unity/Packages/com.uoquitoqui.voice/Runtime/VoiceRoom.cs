@@ -23,13 +23,14 @@ namespace Uoquitoqui.Voice
 
     /// <summary>
     /// Joins a voice room by name and keeps everyone connected until <see cref="Leave"/>.
-    /// Network changes, server restarts and unplugged microphones are recovered automatically.
+    /// Network changes and server restarts are recovered automatically. Voice runs on Android and
+    /// iOS; anywhere else, and whenever the voice stack of the phone breaks, <see cref="Failed"/>
+    /// is raised and the room is left.
     /// </summary>
     public sealed class VoiceRoom : MonoBehaviour
     {
         // Same rule as limits.roomIdPattern in packages/protocol/src/index.ts.
         private static readonly Regex RoomPattern = new Regex("^[A-Za-z0-9_-]{1,64}$");
-        private const string InputDeviceKey = "uoquitoqui.input";
         private const string NicknameKey = "uoquitoqui.nickname";
         private const string SpeakerphoneKey = "uoquitoqui.speakerphone";
 
@@ -37,7 +38,7 @@ namespace Uoquitoqui.Voice
 
         /// <summary>Raised whenever the room, its members or a connection status changes.</summary>
         public event Action Changed;
-        /// <summary>Raised when joining fails for good: microphone refused or room full.</summary>
+        /// <summary>Raised when voice stops for good: microphone refused, room full or voice stack unavailable.</summary>
         public event Action<string> Failed;
 
         public string Room { get; private set; }
@@ -46,7 +47,7 @@ namespace Uoquitoqui.Voice
         public IReadOnlyCollection<VoiceMember> Members => _members.Values;
 
         private readonly Dictionary<string, VoiceMember> _members = new Dictionary<string, VoiceMember>();
-        private MicrophoneInput _microphone;
+        private NativeVoiceEngine _engine;
         private VoiceMesh _mesh;
         private SignalingClient _signaling;
         private NetworkReachability _reachability;
@@ -55,26 +56,16 @@ namespace Uoquitoqui.Voice
 
         public static bool IsValidRoom(string room) => room != null && RoomPattern.IsMatch(room);
 
-        /// <summary>Selectable microphones. Empty on phones, where the system chooses.</summary>
-        public string[] InputDevices => MicrophoneInput.Devices;
+        /// <summary>Selectable microphones. Always empty: on phones the system chooses.</summary>
+        public string[] InputDevices => Array.Empty<string>();
 
-        /// <summary>Selected microphone, or null for the system default. Persisted across runs.</summary>
+        /// <summary>Selected microphone. Always null, the system default.</summary>
         public string InputDevice
         {
-            get
-            {
-                var stored = PlayerPrefs.GetString(InputDeviceKey, "");
-                return stored == "" ? MicrophoneInput.SystemDefault : stored;
-            }
+            get => null;
             set
             {
-                PlayerPrefs.SetString(InputDeviceKey, value ?? "");
-                if (_microphone != null)
-                {
-                    _microphone.Open(value);
-                    AudioRoute.Apply(Speakerphone);
-                }
-                Changed?.Invoke();
+                if (value != null) throw new ArgumentException($"'{value}' is not one of InputDevices", nameof(value));
             }
         }
 
@@ -91,7 +82,7 @@ namespace Uoquitoqui.Voice
             set
             {
                 PlayerPrefs.SetInt(SpeakerphoneKey, value ? 1 : 0);
-                if (_microphone != null) AudioRoute.Apply(value);
+                if (_engine != null) AudioRoute.Apply(value);
                 Changed?.Invoke();
             }
         }
@@ -121,13 +112,13 @@ namespace Uoquitoqui.Voice
             set
             {
                 _muted = value;
-                if (_microphone != null) _microphone.Muted = value;
+                if (_engine != null) _engine.Muted = value;
                 Changed?.Invoke();
             }
         }
 
         /// <summary>Microphone level of the local user, 0 while muted.</summary>
-        public float LocalLevel => _microphone?.Level ?? 0;
+        public float LocalLevel => _engine?.LocalLevel ?? 0;
 
         public bool IsSpeaking(string peerId) => _mesh != null && _mesh.GetLevel(peerId) > settings.speakingThreshold;
         public bool IsLocalSpeaking => LocalLevel > settings.speakingThreshold;
@@ -151,46 +142,50 @@ namespace Uoquitoqui.Voice
             StopAllCoroutines();
             _signaling?.Stop();
             _mesh?.Close();
-            if (_microphone != null)
+            if (_engine != null)
             {
-                _microphone.Dispose();
+                _engine.Dispose();
                 AudioRoute.Release();
             }
             _signaling = null;
             _mesh = null;
-            _microphone = null;
+            _engine = null;
             _members.Clear();
             Changed?.Invoke();
         }
 
         private IEnumerator JoinWhenAuthorized(string room)
         {
+            var engine = NativeVoiceEngine.ForThisPlatform(settings);
+            if (engine == null)
+            {
+                Fail("Voice is only available on Android and iOS");
+                yield break;
+            }
             yield return RequestMicrophone();
             if (!HasMicrophonePermission())
             {
                 Fail("Microphone permission was denied");
                 yield break;
             }
-            if (!MicrophoneInput.Available)
-            {
-                Fail("No microphone found");
-                yield break;
-            }
 
             // Android resets its audio streams when the route changes, so set it before recording
             // starts; iOS only honors it once the microphone is open, so it is applied again below.
             AudioRoute.Apply(Speakerphone);
-            _microphone = new MicrophoneInput(settings)
+            engine.Muted = _muted;
+            var error = engine.Start();
+            if (error != null)
             {
-                Muted = _muted,
-            };
-            var device = InputDevice;
-            // A stored device that is no longer plugged in falls back to the system default.
-            _microphone.Open(Array.IndexOf(MicrophoneInput.Devices, device) >= 0 ? device : MicrophoneInput.SystemDefault);
+                AudioRoute.Release();
+                Fail(error);
+                yield break;
+            }
+            _engine = engine;
+            _engine.Failed += Fail;
             AudioRoute.Apply(Speakerphone);
 
             _signaling = new SignalingClient(settings, room, Nickname, Guid.NewGuid().ToString("N"));
-            _mesh = new VoiceMesh(this, settings, _microphone.Track, _signaling.Signal);
+            _mesh = new VoiceMesh(settings, _engine, _signaling.Signal, () => Time.realtimeSinceStartupAsDouble);
             _mesh.StatusChanged += (peerId, status) => Changed?.Invoke();
             _signaling.StatusChanged += status =>
             {
@@ -254,7 +249,9 @@ namespace Uoquitoqui.Voice
         private void Update()
         {
             if (_signaling == null) return;
-            _microphone.Pump();
+            _engine.Drain();
+            // A broken voice stack leaves the room from inside Drain.
+            if (_signaling == null) return;
             _mesh.Tick();
             if (Time.unscaledTime >= _nextVolumeSync)
             {
@@ -272,7 +269,7 @@ namespace Uoquitoqui.Voice
         private void OnApplicationFocus(bool focused)
         {
             // The system can reset the audio route while the app is in the background.
-            if (focused && _microphone != null) AudioRoute.Apply(Speakerphone);
+            if (focused && _engine != null) AudioRoute.Apply(Speakerphone);
         }
 
         private void OnDestroy()
