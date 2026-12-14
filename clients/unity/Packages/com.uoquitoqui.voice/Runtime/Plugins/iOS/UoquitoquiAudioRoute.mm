@@ -1,13 +1,18 @@
 #import <AVFoundation/AVFoundation.h>
 #import <LiveKitWebRTC/LiveKitWebRTC.h>
 
+static bool UsingReceiver(RTC_OBJC_TYPE(RTCAudioSession)* session)
+{
+    NSArray<AVAudioSessionPortDescription*>* outputs = session.currentRoute.outputs;
+    return outputs.count == 1 && [outputs.firstObject.portType isEqualToString:AVAudioSessionPortBuiltInReceiver];
+}
+
 // Routes voice output to the loudspeaker, or to the receiver / connected headset.
 // A connected wired or Bluetooth headset always takes precedence over both.
 // The session is configured through WebRTC, which owns it during a call.
 extern "C" void UoquitoquiSetSpeakerphone(bool enabled)
 {
     AVAudioSessionCategoryOptions options = AVAudioSessionCategoryOptionAllowBluetooth;
-    if (enabled) options |= AVAudioSessionCategoryOptionDefaultToSpeaker;
 
     RTC_OBJC_TYPE(RTCAudioSessionConfiguration)* configuration =
         [RTC_OBJC_TYPE(RTCAudioSessionConfiguration) webRTCConfiguration];
@@ -29,6 +34,7 @@ extern "C" void UoquitoquiSetSpeakerphone(bool enabled)
             NSLog(@"[uoquitoqui] setCategory failed: %@", error);
             return;
         }
+        if (enabled && !UsingReceiver(session)) return;
         AVAudioSessionPortOverride port = enabled ? AVAudioSessionPortOverrideSpeaker : AVAudioSessionPortOverrideNone;
         if (![session overrideOutputAudioPort:port error:&error])
         {
@@ -43,4 +49,10 @@ extern "C" void UoquitoquiSetSpeakerphone(bool enabled)
     {
         [session unlockForConfiguration];
     }
+}
+
+// iOS clears a speaker override when the audio route changes, including headset removal.
+extern "C" void UoquitoquiSyncSpeakerphone()
+{
+    if (UsingReceiver([RTC_OBJC_TYPE(RTCAudioSession) sharedInstance])) UoquitoquiSetSpeakerphone(true);
 }

@@ -40,6 +40,7 @@ namespace Uoquitoqui.Voice
         /// <summary>Applies the route. Call again after the microphone (re)starts or the app regains focus.</summary>
         public static void Apply(bool speakerphone)
         {
+            _speakerphone = speakerphone;
             if (Application.platform == RuntimePlatform.Android) ApplyAndroid(speakerphone);
 #if UNITY_IOS && !UNITY_EDITOR
             UoquitoquiSetSpeakerphone(speakerphone);
@@ -47,12 +48,15 @@ namespace Uoquitoqui.Voice
         }
 
         /// <summary>
-        /// Android only, call periodically. Follows a headset being plugged or unplugged. Unity
-        /// plays as media, but in communication mode the hardware volume keys change the call
+        /// Follows a headset being plugged or unplugged. On Android Unity plays as media,
+        /// but in communication mode the hardware volume keys change the call
         /// volume: mirrors it onto the media volume so the keys keep working.
         /// </summary>
         public static void Sync()
         {
+#if UNITY_IOS && !UNITY_EDITOR
+            if (_speakerphone) UoquitoquiSyncSpeakerphone();
+#endif
             if (Application.platform != RuntimePlatform.Android || !_inCommunicationMode) return;
             using (var audio = GetAudioManager())
             {
@@ -85,7 +89,6 @@ namespace Uoquitoqui.Voice
         {
             using (var audio = GetAudioManager())
             {
-                _speakerphone = speakerphone;
                 if (!_inCommunicationMode)
                 {
                     _inCommunicationMode = true;
@@ -172,6 +175,9 @@ namespace Uoquitoqui.Voice
 #if UNITY_IOS && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")]
         private static extern void UoquitoquiSetSpeakerphone(bool enabled);
+
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void UoquitoquiSyncSpeakerphone();
 #endif
     }
 }

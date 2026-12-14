@@ -51,6 +51,7 @@ export function createSite(config: Config, openWeb: OpenWeb): Site {
           close: () => client.close(),
         };
         watchIdle(client);
+        client.on("error", () => client.terminate());
         client.on("message", (raw) => {
           watchIdle(client);
           hub.receive(connection, raw.toString());

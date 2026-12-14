@@ -120,6 +120,9 @@ export class Hub {
     for (const session of this.sessions.values()) {
       if (session.graceTimer) clearTimeout(session.graceTimer);
     }
+    this.byConnection.clear();
+    this.sessions.clear();
+    this.rooms.clear();
   }
 
   private join(connection: Connection, message: JoinMessage): void {

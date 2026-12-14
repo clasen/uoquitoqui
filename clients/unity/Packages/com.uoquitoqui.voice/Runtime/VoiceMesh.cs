@@ -32,6 +32,8 @@ namespace Uoquitoqui.Voice
             public IEnumerator<EngineOperation> Current;
             public EngineOperation Waiting;
             public bool Running;
+            // Native callbacks can deliver candidates before Tick resumes SetLocalDescription.
+            public List<CandidateSignal> PendingCandidates;
             /// <summary>Set while an offer from the peer is being ignored, with its candidates.</summary>
             public bool IgnoringOffer;
         }
@@ -221,7 +223,7 @@ namespace Uoquitoqui.Voice
             connection.CandidateFound += candidate =>
             {
                 if (peer.Link != link) return;
-                _send(new CandidateSignal
+                var signal = new CandidateSignal
                 {
                     to = peer.Id,
                     data = new CandidateSignal.Data
@@ -234,7 +236,9 @@ namespace Uoquitoqui.Voice
                             sdpMLineIndex = candidate.SdpMLineIndex,
                         },
                     },
-                });
+                };
+                if (link.PendingCandidates != null) link.PendingCandidates.Add(signal);
+                else _send(signal);
             };
             connection.IceStateChanged += state => OnIceState(peer, link, state);
 
@@ -295,12 +299,7 @@ namespace Uoquitoqui.Voice
             yield return offer;
             if (Failed(offer, "createOffer")) yield break;
 
-            var description = offer.Description;
-            var setLocal = connection.SetLocalDescription(description);
-            yield return setLocal;
-            if (Failed(setLocal, "setLocalDescription(offer)")) yield break;
-
-            SendDescription(peer, description);
+            foreach (var step in PublishDescription(peer, link, offer.Description)) yield return step;
         }
 
         private IEnumerator<EngineOperation> ApplyDescription(Peer peer, Link link, SessionDescription description)
@@ -340,12 +339,7 @@ namespace Uoquitoqui.Voice
             yield return answer;
             if (Failed(answer, "createAnswer")) yield break;
 
-            var local = answer.Description;
-            var setLocal = connection.SetLocalDescription(local);
-            yield return setLocal;
-            if (Failed(setLocal, "setLocalDescription(answer)")) yield break;
-
-            SendDescription(peer, local);
+            foreach (var step in PublishDescription(peer, link, answer.Description)) yield return step;
         }
 
         private static IEnumerator<EngineOperation> AddCandidate(Link link, CandidateDto dto)
@@ -356,8 +350,16 @@ namespace Uoquitoqui.Voice
             if (added.IsError && !link.IgnoringOffer) Debug.LogWarning($"ICE candidate rejected: {dto.candidate}");
         }
 
-        private void SendDescription(Peer peer, SessionDescription description)
+        private IEnumerable<EngineOperation> PublishDescription(Peer peer, Link link, SessionDescription description)
         {
+            var candidates = new List<CandidateSignal>();
+            link.PendingCandidates = candidates;
+            var setLocal = link.Connection.SetLocalDescription(description);
+            yield return setLocal;
+            link.PendingCandidates = null;
+            var type = Wire.Format(description.Type);
+            if (Failed(setLocal, $"setLocalDescription({type})")) yield break;
+
             _send(new DescriptionSignal
             {
                 to = peer.Id,
@@ -366,11 +368,12 @@ namespace Uoquitoqui.Voice
                     generation = peer.Generation,
                     description = new DescriptionDto
                     {
-                        type = Wire.Format(description.Type),
+                        type = type,
                         sdp = description.Sdp,
                     },
                 },
             });
+            foreach (var candidate in candidates) _send(candidate);
         }
 
         private static void Enqueue(Link link, Func<IEnumerator<EngineOperation>> operation)

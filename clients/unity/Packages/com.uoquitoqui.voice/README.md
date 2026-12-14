@@ -237,7 +237,7 @@ All members belong to the `VoiceRoom` component.
 | `OutputSelectable` | `bool` | `true` on iOS and Android, where `Speakerphone` has an effect. |
 | `InputDevices` | `string[]` | Always empty: the system chooses the microphone. |
 | `InputDevice` | `string` | Always `null`, the system default. |
-| `Nickname` | `string` | Name shown to the other members. Default `guest-` plus four random characters. |
+| `Nickname` | `string` | Name shown to the other members. Must be 1 to 32 characters after trimming. Default `guest-` plus four random characters. |
 | `LocalLevel` | `float` | Your microphone level, from 0 to 1. It is 0 while muted. |
 | `IsLocalSpeaking` | `bool` | `true` while your level is above the speaking threshold. |
 | `IsSpeaking(peerId)` | `bool` | `true` while that member's level is above the speaking threshold. |
@@ -267,7 +267,7 @@ The settings appear in the Inspector of the `VoiceRoom` component. Times are in 
 | Ice Retry Timeout | `10` | A peer that is not connected after this long gets a new connection. |
 | Speaking Threshold | `0.02` | Audio level (0 to 1) above which a member counts as speaking. |
 | Level Poll Interval | `0.1` | How often the levels behind `LocalLevel` and `IsSpeaking` are read. |
-| Volume Sync Interval | `0.25` | Android only. How often the media volume is matched to the call volume and a headset change is picked up. |
+| Volume Sync Interval | `0.25` | How often to check the audio route and, on Android, match media volume to call volume. |
 
 STUN and TURN servers are configured on the server, which sends them to the client.
 

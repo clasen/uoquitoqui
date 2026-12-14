@@ -27,7 +27,7 @@ namespace Uoquitoqui.Voice
         public float speakingThreshold = 0.02f;
         [Tooltip("How often the voice levels behind LocalLevel and IsSpeaking are read.")]
         public float levelPollInterval = 0.1f;
-        [Tooltip("Android: how often the media volume is matched to the call volume and a headset change is picked up.")]
+        [Tooltip("How often to check the audio route and, on Android, match media volume to call volume.")]
         public float volumeSyncInterval = 0.25f;
     }
 }

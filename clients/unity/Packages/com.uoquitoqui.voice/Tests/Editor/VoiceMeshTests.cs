@@ -154,6 +154,54 @@ namespace Uoquitoqui.Voice.Tests
             Assert.That(signal.data.generation, Is.EqualTo(0));
         }
 
+        [TestCase("offer")]
+        [TestCase("answer")]
+        public void LocalDescriptionPrecedesCandidatesFromTheSameFrame(string type)
+        {
+            var link = Join(PeerThatYields);
+            link.Hold = true;
+            if (type == "offer") link.RaiseNegotiationNeeded();
+            else
+            {
+                Receive(PeerThatYields, "offer");
+                link.Release();
+                _mesh.Tick();
+            }
+            link.Release();
+            _mesh.Tick();
+
+            link.RaiseCandidateFound(new IceCandidate("first", "0", 0));
+            link.Release();
+            link.RaiseCandidateFound(new IceCandidate("second", "0", 0));
+            Assert.That(_sent, Is.Empty);
+            _mesh.Tick();
+
+            Assert.That(_sent.First(), Is.TypeOf<DescriptionSignal>());
+            Assert.That(SentDescriptions(), Is.EqualTo(new[] { type }));
+            Assert.That(_sent.OfType<CandidateSignal>().Select(signal => signal.data.candidate.candidate),
+                Is.EqualTo(new[] { "first", "second" }));
+        }
+
+        [Test]
+        public void FailedLocalDescriptionDiscardsItsCandidates()
+        {
+            var link = Join(PeerThatYields);
+            link.Hold = true;
+            link.RaiseNegotiationNeeded();
+            link.FailNext = "setLocal";
+            link.Release();
+            _mesh.Tick();
+            link.RaiseCandidateFound(new IceCandidate("stale", "0", 0));
+            link.Release();
+            _mesh.Tick();
+            Assert.That(_sent, Is.Empty);
+
+            link.Hold = false;
+            link.RaiseNegotiationNeeded();
+            link.RaiseCandidateFound(new IceCandidate("current", "0", 0));
+            Assert.That(_sent.OfType<CandidateSignal>().Single().data.candidate.candidate, Is.EqualTo("current"));
+        }
+
         [Test]
         public void ConnectedIceReportsThePeerAsConnected()
         {

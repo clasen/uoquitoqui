@@ -31,6 +31,8 @@ namespace Uoquitoqui.Voice
     {
         // Same rule as limits.roomIdPattern in packages/protocol/src/index.ts.
         private static readonly Regex RoomPattern = new Regex("^[A-Za-z0-9_-]{1,64}$");
+        // Same limit as limits.nicknameMaxLength in packages/protocol/src/index.ts.
+        private const int NicknameMaxLength = 32;
         private const string NicknameKey = "uoquitoqui.nickname";
         private const string SpeakerphoneKey = "uoquitoqui.speakerphone";
 
@@ -55,6 +57,11 @@ namespace Uoquitoqui.Voice
         private float _nextVolumeSync;
 
         public static bool IsValidRoom(string room) => room != null && RoomPattern.IsMatch(room);
+
+        private static string NicknameError(string name) =>
+            string.IsNullOrEmpty(name) || name.Length > NicknameMaxLength
+                ? $"Nickname must contain 1 to {NicknameMaxLength} characters"
+                : null;
 
         /// <summary>Selectable microphones. Always empty: on phones the system chooses.</summary>
         public string[] InputDevices => Array.Empty<string>();
@@ -99,9 +106,11 @@ namespace Uoquitoqui.Voice
             }
             set
             {
-                if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("Nickname cannot be empty");
-                PlayerPrefs.SetString(NicknameKey, value.Trim());
-                _signaling?.SetNickname(value.Trim());
+                var nickname = value?.Trim();
+                var error = NicknameError(nickname);
+                if (error != null) throw new ArgumentException(error, nameof(value));
+                PlayerPrefs.SetString(NicknameKey, nickname);
+                _signaling?.SetNickname(nickname);
                 Changed?.Invoke();
             }
         }
@@ -156,6 +165,12 @@ namespace Uoquitoqui.Voice
 
         private IEnumerator JoinWhenAuthorized(string room)
         {
+            var nicknameError = NicknameError(Nickname.Trim());
+            if (nicknameError != null)
+            {
+                Fail(nicknameError);
+                yield break;
+            }
             var engine = NativeVoiceEngine.ForThisPlatform(settings);
             if (engine == null)
             {
@@ -229,6 +244,8 @@ namespace Uoquitoqui.Voice
                     return;
                 case MessageType.Error:
                     if (message.code == "room_full") Fail("The room is full");
+                    else if (message.code == "invalid_message" && Status != SignalingStatus.Open)
+                        Fail("The server rejected the join request");
                     else Debug.LogWarning($"Signaling error: {message.code}");
                     return;
             }

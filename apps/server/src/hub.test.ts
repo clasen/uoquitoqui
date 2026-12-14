@@ -125,6 +125,16 @@ test("an explicit leave is announced immediately", () => {
   expect(ana.last("member.left").peerId).toBe(beto.last("joined").peerId);
 });
 
+test("socket closures after shutdown do not suspend members or start recovery", () => {
+  const hub = createHub();
+  const ana = join(hub, "sala", "ana");
+  const beto = join(hub, "sala", "beto");
+
+  hub.close();
+  hub.disconnect(beto);
+  expect(ana.count("member.updated")).toBe(0);
+});
+
 test("a full room rejects further members", () => {
   const hub = createHub(1);
   join(hub, "sala", "ana");

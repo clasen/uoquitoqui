@@ -13,6 +13,7 @@ export class Devices {
   outputId = localStorage.getItem(OUTPUT_KEY) ?? SYSTEM_DEFAULT;
   muted = false;
   private stream: MediaStream | null = null;
+  private captureId = 0;
 
   /** `onTrack` fires whenever the live microphone track is replaced. */
   constructor(
@@ -20,13 +21,14 @@ export class Devices {
     private readonly onListChanged: () => void,
   ) {}
 
-  async open(): Promise<MediaStreamTrack> {
+  async open(): Promise<MediaStreamTrack | null> {
     navigator.mediaDevices.addEventListener("devicechange", this.onDeviceChange);
-    return this.activate(await this.capture());
+    return this.capture(this.inputId);
   }
 
   close(): void {
-    navigator.mediaDevices.removeEventListener("devicechange", this.onDeviceChange);
+    this.captureId++;
+    navigator.mediaDevices?.removeEventListener("devicechange", this.onDeviceChange);
     this.release();
   }
 
@@ -39,8 +41,7 @@ export class Devices {
   }
 
   async selectInput(deviceId: string): Promise<void> {
-    this.storeInput(deviceId);
-    this.activate(await this.capture());
+    await this.capture(deviceId);
   }
 
   selectOutput(deviceId: string): void {
@@ -53,37 +54,43 @@ export class Devices {
     for (const track of this.stream?.getAudioTracks() ?? []) track.enabled = !muted;
   }
 
-  private async capture(): Promise<MediaStream> {
-    const audio = this.inputId === SYSTEM_DEFAULT ? true : { deviceId: { exact: this.inputId } };
+  private async capture(deviceId: string): Promise<MediaStreamTrack | null> {
+    const id = ++this.captureId;
+    const audio = deviceId === SYSTEM_DEFAULT ? true : { deviceId: { exact: deviceId } };
+    let stream: MediaStream;
     try {
-      return await navigator.mediaDevices.getUserMedia({ audio });
+      stream = await navigator.mediaDevices.getUserMedia({ audio });
     } catch (error) {
+      if (id !== this.captureId) return null;
       const deviceGone =
-        this.inputId !== SYSTEM_DEFAULT &&
+        deviceId !== SYSTEM_DEFAULT &&
         error instanceof DOMException &&
         (error.name === "OverconstrainedError" || error.name === "NotFoundError");
       if (!deviceGone) throw error;
-      this.storeInput(SYSTEM_DEFAULT);
-      return navigator.mediaDevices.getUserMedia({ audio: true });
+      deviceId = SYSTEM_DEFAULT;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     }
-  }
 
-  private activate(stream: MediaStream): MediaStreamTrack {
+    // getUserMedia cannot be cancelled when a newer selection or a room exit supersedes it.
+    if (id !== this.captureId) {
+      for (const track of stream.getTracks()) track.stop();
+      return null;
+    }
     const track = stream.getAudioTracks()[0];
     if (!track) throw new Error("getUserMedia returned a stream without an audio track");
     this.release();
     this.stream = stream;
     track.enabled = !this.muted;
     track.onended = () => void this.recover();
+    if (this.inputId !== deviceId) this.storeInput(deviceId);
     this.onTrack(track, stream);
     return track;
   }
 
   /** The device in use was unplugged: continue on the system default. */
   private async recover(): Promise<void> {
-    this.storeInput(SYSTEM_DEFAULT);
     try {
-      this.activate(await this.capture());
+      await this.selectInput(SYSTEM_DEFAULT);
     } catch (error) {
       console.error("no microphone available", error);
     }

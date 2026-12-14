@@ -43,6 +43,7 @@ type Session = {
 };
 
 let session: Session | null = null;
+let opening: Devices | null = null;
 
 const STATUS_LABELS: Record<SignalingStatus, string> = {
   connecting: "Conectando",
@@ -76,8 +77,13 @@ function loadNickname(): string {
 }
 
 function roomFromHash(): string | null {
-  const room = decodeURIComponent(location.hash.slice(1));
-  return limits.roomIdPattern.test(room) ? room : null;
+  try {
+    const room = decodeURIComponent(location.hash.slice(1));
+    return limits.roomIdPattern.test(room) ? room : null;
+  } catch (error) {
+    if (error instanceof URIError) return null;
+    throw error;
+  }
 }
 
 function renderMembers(current: Session): void {
@@ -153,26 +159,30 @@ async function enter(room: string): Promise<void> {
 
   const devices = new Devices(
     (track, stream) => {
-      if (!session) return;
+      if (session?.devices !== devices) return;
       session.mesh.setTrack(track);
       trackSpeaking(session, SELF, stream);
       void renderDevices(session);
     },
-    () => session && void renderDevices(session),
+    () => session?.devices === devices && void renderDevices(session),
   );
 
-  let track: MediaStreamTrack;
+  opening = devices;
+  let track: MediaStreamTrack | null;
   try {
     track = await devices.open();
   } catch (error) {
+    if (opening !== devices) return;
     devices.close();
     const name = error instanceof DOMException ? error.name : "";
     view.lobbyError.textContent = ERROR_LABELS[name] ?? "No se pudo abrir el micrófono";
     showLobby();
     return;
+  } finally {
+    if (opening === devices) opening = null;
   }
   // The hash changed while the permission prompt was open: that navigation owns the page now.
-  if (session || roomFromHash() !== room) {
+  if (!track || session || roomFromHash() !== room) {
     devices.close();
     return;
   }
@@ -259,7 +269,9 @@ function showLobby(): void {
   if (location.hash) history.replaceState(null, "", location.pathname);
 }
 
-function leave(): void {
+function closeSession(): void {
+  opening?.close();
+  opening = null;
   const current = session;
   if (!current) return;
   session = null;
@@ -267,13 +279,17 @@ function leave(): void {
   current.mesh.close();
   current.devices.close();
   for (const stop of current.stopSpeaking.values()) stop();
+}
+
+function leave(): void {
+  closeSession();
   showLobby();
 }
 
 function route(): void {
   const room = roomFromHash();
   if (session && session.room === room) return;
-  leave();
+  closeSession();
   if (room) void enter(room);
   else showLobby();
 }
