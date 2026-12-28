@@ -1,0 +1,6 @@
+{
+  "name": "Uoquitoqui.Voice.Editor",
+  "rootNamespace": "Uoquitoqui.Voice.Editor",
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false
+}

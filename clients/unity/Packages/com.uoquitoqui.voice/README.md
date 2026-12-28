@@ -69,6 +69,9 @@ The path is relative to the `Packages` folder of your project.
 
 - **iOS:** set **Player Settings > Other Settings > Microphone Usage Description**. The
   build fails without it. Build for devices: the WebRTC framework has no simulator slice.
+  The WebRTC framework references the camera API, so the App Store requires a camera purpose
+  string even though voice never opens the camera. The package adds one in English when
+  **Camera Usage Description** is empty. Fill in that field to use your own text.
 - **Android:** no setup. The package adds the `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS`
   permissions and asks the player for microphone access on the first join. Any graphics
   API works, Vulkan included.
