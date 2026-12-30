@@ -20,7 +20,7 @@
   },
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "bun check --no-script -p ."
   },
   "dependencies": {
     "@uoquitoqui/protocol": "workspace:*"
